@@ -1,0 +1,148 @@
+<resources>
+    <string name="app_name">SAKO Energy</string>
+
+    <!-- Navigation -->
+    <string name="nav_energy">Energía</string>
+    <string name="nav_cells">Celdas</string>
+    <string name="nav_history">Historial</string>
+    <string name="nav_settings">Ajustes</string>
+
+    <!-- Status Badges -->
+    <string name="status_connected">BLE CONECTADO</string>
+    <string name="status_connecting">CONECTANDO…</string>
+    <string name="status_scanning">ESCANEANDO…</string>
+    <string name="status_simulation">SIMULACIÓN</string>
+    <string name="status_disconnected">DESCONECTADO</string>
+    <string name="state_charging">Cargando</string>
+    <string name="state_discharging">Descargando</string>
+    <string name="state_standby">En reposo</string>
+    <string name="state_balancing">Balanceando</string>
+    <string name="state_protection">Protección activa</string>
+
+    <!-- Monitor Screen -->
+    <string name="action_connect_ble">Conectar BLE</string>
+    <string name="action_disconnect">Desconectar</string>
+    <string name="label_remaining_to_full">hasta carga completa</string>
+    <string name="label_remaining_autonomy">de autonomía estimada</string>
+    <string name="label_system_idle">Sistema en equilibrio</string>
+    <string name="label_energy_flow">Flujo de energía</string>
+    <string name="flow_solar_input">Entrada / Solar</string>
+    <string name="flow_battery">SAKO Pack</string>
+    <string name="flow_load_output">Inversor / Carga</string>
+    <string name="metric_voltage">Voltaje</string>
+    <string name="metric_current">Corriente</string>
+    <string name="metric_power">Potencia</string>
+    <string name="metric_temperature">Temperatura</string>
+    <string name="metric_energy_stored">Energía</string>
+    <string name="metric_capacity">Capacidad</string>
+    <string name="label_mosfet_control">Control MOSFET</string>
+    <string name="mosfet_charge">Carga</string>
+    <string name="mosfet_discharge">Descarga</string>
+    <string name="mosfet_on">ACTIVO</string>
+    <string name="mosfet_off">CORTADO</string>
+    <string name="mosfet_confirm_title">Confirmar cambio de MOSFET</string>
+    <string name="mosfet_confirm_disable_charge">¿Desactivar el MOSFET de carga? La batería dejará de recibir energía.</string>
+    <string name="mosfet_confirm_enable_charge">¿Reactivar el MOSFET de carga para permitir la entrada de energía?</string>
+    <string name="mosfet_confirm_disable_discharge">¿Cortar la salida de descarga? Las cargas conectadas al inversor perderán alimentación.</string>
+    <string name="mosfet_confirm_enable_discharge">¿Activar el MOSFET de descarga para alimentar el inversor y las cargas?</string>
+    <string name="action_confirm">Confirmar</string>
+    <string name="action_cancel">Cancelar</string>
+    <string name="label_demo_scenarios">Escenario de simulación</string>
+    <string name="scenario_solar_charge">Carga solar</string>
+    <string name="scenario_home_discharge">Consumo hogar</string>
+    <string name="scenario_heavy_load">Alta demanda</string>
+    <string name="scenario_balancing">Balanceo</string>
+    <string name="scenario_standby">Reposo</string>
+    <string name="scenario_temp_alert">Alerta térmica</string>
+    <string name="simulation_notice">Vista previa interactiva • Conecta una batería SAKO por Bluetooth para telemetría real</string>
+
+    <!-- Cells Screen -->
+    <string name="cells_title">Diagnóstico de celdas</string>
+    <string name="cells_min">Mínima</string>
+    <string name="cells_max">Máxima</string>
+    <string name="cells_delta">Delta ΔV</string>
+    <string name="cells_avg">Promedio</string>
+    <string name="cells_health_optimal">Equilibrado</string>
+    <string name="cells_health_watch">En balanceo</string>
+    <string name="cells_health_warning">Desbalance</string>
+    <string name="cells_equalizer_title">Ecualizador de celdas</string>
+    <string name="cells_balancing_badge">BAL</string>
+    <string name="section_temperatures">Sondas térmicas</string>
+    <string name="section_protection_flags">Banderas de protección BMS</string>
+    <string name="section_pack_health">Salud y especificaciones</string>
+    <string name="label_soh">Salud (SOH)</string>
+    <string name="label_cycles">Ciclos</string>
+    <string name="label_firmware">Hardware / FW</string>
+    <string name="label_cell_config">Configuración</string>
+    <string name="flag_ok">OK</string>
+    <string name="flag_active">ACTIVA</string>
+
+    <!-- History Screen -->
+    <string name="history_title">Historial y análisis</string>
+    <string name="action_export_csv">Exportar CSV</string>
+    <string name="action_clear_history">Limpiar historial</string>
+    <string name="range_1m">1m</string>
+    <string name="range_15m">15m</string>
+    <string name="range_1h">1h</string>
+    <string name="range_24h">24h</string>
+    <string name="stats_peak_charge">Pico carga</string>
+    <string name="stats_peak_discharge">Pico descarga</string>
+    <string name="stats_energy_in">Energía entrada</string>
+    <string name="stats_energy_out">Energía salida</string>
+    <string name="stats_max_delta">Máx ΔV</string>
+    <string name="stats_samples">Muestras</string>
+    <string name="section_events">Registro de eventos</string>
+    <string name="empty_history">Recopilando muestras de telemetría…</string>
+    <string name="empty_events">Sin alertas ni eventos recientes.</string>
+    <string name="hint_scrub_chart">Desliza sobre la gráfica para inspeccionar</string>
+
+    <!-- Settings & Devices Screen -->
+    <string name="settings_title">Dispositivos y ajustes</string>
+    <string name="section_ble_scanner">Escáner Bluetooth LE</string>
+    <string name="action_start_scan">Buscar baterías</string>
+    <string name="action_stop_scan">Detener</string>
+    <string name="label_filter_bms">Solo dispositivos BMS</string>
+    <string name="ble_no_hardware">Bluetooth LE no está disponible en este dispositivo. Puedes usar el modo Simulación.</string>
+    <string name="ble_disabled">Activa Bluetooth en el dispositivo para escanear baterías SAKO cercanas.</string>
+    <string name="ble_permission_needed">Se requieren permisos de Bluetooth para descubrir y conectar baterías SAKO.</string>
+    <string name="action_grant_permission">Conceder permiso</string>
+    <string name="empty_scan_results">No se detectaron baterías aún. Pulsa Buscar para iniciar el escaneo.</string>
+    <string name="section_saved_devices">Baterías guardadas</string>
+    <string name="section_protocol">Protocolo BMS</string>
+    <string name="section_preferences">Preferencias</string>
+    <string name="pref_simulation_mode">Modo simulación interactiva</string>
+    <string name="pref_simulation_desc">Muestra telemetría 16S LiFePO4 de demostración cuando no hay batería conectada</string>
+    <string name="pref_temp_unit">Unidad de temperatura</string>
+    <string name="pref_dark_mode">Apariencia oscura</string>
+    <string name="cd_toggle_theme">Cambiar tema claro u oscuro</string>
+    <string name="pref_poll_interval">Intervalo de lectura</string>
+    <string name="pref_nominal_capacity">Capacidad nominal (Ah)</string>
+    <string name="pref_low_soc_alert">Alerta SOC bajo</string>
+    <string name="pref_high_temp_alert">Alerta temperatura alta</string>
+    <string name="pref_delta_alert">Alerta desbalance ΔV</string>
+    <string name="section_console">Consola BLE (HEX)</string>
+    <string name="console_empty">Sin tramas TX/RX registradas todavía.</string>
+    <string name="action_clear_console">Limpiar</string>
+    <string name="action_save">Guardar</string>
+
+    <!-- Accessibility Content Descriptions -->
+    <string name="cd_battery_hero">Ilustración de la batería SAKO Powerwall</string>
+    <string name="cd_bluetooth_status">Estado de conexión Bluetooth</string>
+    <string name="cd_rssi_signal">Intensidad de señal</string>
+    <string name="cd_delete_device">Eliminar batería guardada</string>
+    <string name="cd_close_dialog">Cerrar</string>
+    <string name="cd_export_data">Exportar telemetría en CSV</string>
+    <string name="cd_alert_icon">Alerta del sistema</string>
+
+    <!-- Widgets & Auto-Connect -->
+    <string name="section_widgets">Widgets de inicio</string>
+    <string name="widget_compact_title">Batería compacta (2×2)</string>
+    <string name="widget_compact_desc">SOC, potencia y estado de tu batería SAKO en un vistazo</string>
+    <string name="widget_wide_title">Panel completo (4×2)</string>
+    <string name="widget_wide_desc">SOC, potencia, voltaje, corriente, temperatura y ΔV</string>
+    <string name="action_add_widget">Añadir</string>
+    <string name="pref_auto_connect">Auto-conectar batería cercana</string>
+    <string name="pref_auto_connect_desc">Se reconecta automáticamente a tu última batería SAKO guardada cuando está al alcance</string>
+    <string name="cd_widget_refresh">Actualizar datos del widget</string>
+    <string name="widget_pin_unsupported">Mantén pulsada la pantalla de inicio para añadir el widget SAKO Energy</string>
+</resources>

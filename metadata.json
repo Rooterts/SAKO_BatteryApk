@@ -1,0 +1,6 @@
+{
+  "name": "SAKO Energy",
+  "description": "Modern Tesla-inspired Android BLE battery monitor for SAKO LiFePO4 smart BMS packs with live energy flow, cell equalizer, thermal diagnostics, and history analytics.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
