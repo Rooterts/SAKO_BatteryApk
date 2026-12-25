@@ -153,7 +153,11 @@ fun EnergyScreen(
                                 accentColor = badgeColor
                             )
                             Text(
-                                text = "${telemetry.cellCount}S · ${telemetry.nominalCapacityAh.toInt()} Ah",
+                                text = if (connectionState == ConnectionState.DISCONNECTED && !telemetry.isSimulated && telemetry.packVoltage > 0f) {
+                                    "${stringResource(R.string.label_last_reading)} · ${Formatters.formatShortTime(telemetry.lastUpdatedMs)}"
+                                } else {
+                                    "${telemetry.cellCount}S · ${telemetry.nominalCapacityAh.toInt()} Ah"
+                                },
                                 style = MaterialTheme.typography.labelMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -254,11 +258,11 @@ fun EnergyScreen(
             }
 
             // Apple Watch / iOS Home Battery Widget Hero
-            item {
+            item(key = "hero") {
                 TeslaBatteryHero(
                     telemetry = telemetry,
                     lowSocThreshold = preferences.lowSocThreshold,
-                    scrollOffsetPx = heroScrollOffset
+                    scrollOffsetProvider = { heroScrollOffset }
                 )
             }
 

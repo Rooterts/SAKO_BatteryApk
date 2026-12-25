@@ -22,6 +22,7 @@ import com.example.model.HistoryRange
 import com.example.model.MosfetToggleRequest
 import com.example.model.ScannedBleDevice
 import com.example.model.SimScenario
+import com.example.model.WidgetCustomization
 import com.example.widget.SakoWidgetUpdater
 import com.example.widget.WidgetSnapshotStore
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -32,6 +33,8 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.isActive
@@ -45,6 +48,9 @@ class BatteryViewModel(application: Application) : AndroidViewModel(application)
     private val prefsManager = PreferencesManager(application)
     val bleManager = SakoBleManager(application)
     private val simulator = BatterySimulator()
+
+    private val savedTargetAtLaunch = WidgetSnapshotStore.readLastBleDevice(application)
+    private val snapshotAtLaunch = WidgetSnapshotStore.readSnapshot(application)
 
     private val _selectedTab = MutableStateFlow(AppTab.ENERGY)
     val selectedTab: StateFlow<AppTab> = _selectedTab.asStateFlow()
@@ -61,36 +67,49 @@ class BatteryViewModel(application: Application) : AndroidViewModel(application)
     private val _pendingMosfetRequest = MutableStateFlow<MosfetToggleRequest?>(null)
     val pendingMosfetRequest: StateFlow<MosfetToggleRequest?> = _pendingMosfetRequest.asStateFlow()
 
-    private val _telemetry = MutableStateFlow(simulator.nextFrame())
+    private val _widgetCustomization = MutableStateFlow(WidgetSnapshotStore.readCustomization(application))
+    val widgetCustomization: StateFlow<WidgetCustomization> = _widgetCustomization.asStateFlow()
+
+    private val _hasRegisteredBattery = MutableStateFlow(savedTargetAtLaunch != null)
+    val hasRegisteredBattery: StateFlow<Boolean> = _hasRegisteredBattery.asStateFlow()
+
+    private val _telemetry = MutableStateFlow(buildInitialTelemetry())
     val telemetry: StateFlow<BatteryTelemetry> = _telemetry.asStateFlow()
 
     private val _liveBuffer = MutableStateFlow<List<TelemetrySampleEntity>>(emptyList())
 
+    // Use Eagerly so background telemetry/widget sync never falls back to default simulationModeEnabled=true
     val preferences: StateFlow<AppPreferences> = prefsManager.preferencesFlow.stateIn(
         scope = viewModelScope,
-        started = SharingStarted.WhileSubscribed(5000),
-        initialValue = AppPreferences()
+        started = SharingStarted.Eagerly,
+        initialValue = AppPreferences(
+            simulationModeEnabled = savedTargetAtLaunch == null
+        )
     )
 
     val scannedDevices: StateFlow<List<ScannedBleDevice>> = bleManager.scannedDevices
+    val bondedDevices: StateFlow<List<ScannedBleDevice>> = bleManager.bondedDevices
     val consoleLogs: StateFlow<List<ConsoleLogEntry>> = bleManager.consoleLogs
     val statusMessage: StateFlow<String?> = bleManager.statusMessage
+    val isReconnecting: StateFlow<Boolean> = bleManager.isReconnecting
 
     val connectionState: StateFlow<ConnectionState> = combine(
         bleManager.connectionState,
-        preferences
-    ) { bleState, prefs ->
+        preferences,
+        _hasRegisteredBattery
+    ) { bleState, prefs, hasReal ->
         when {
             bleState == ConnectionState.CONNECTED -> ConnectionState.CONNECTED
             bleState == ConnectionState.CONNECTING -> ConnectionState.CONNECTING
             bleState == ConnectionState.SCANNING -> ConnectionState.SCANNING
+            prefs.simulationModeEnabled && !hasReal -> ConnectionState.SIMULATION
             prefs.simulationModeEnabled -> ConnectionState.SIMULATION
             else -> ConnectionState.DISCONNECTED
         }
-    }.stateIn(
+    }.distinctUntilChanged().stateIn(
         scope = viewModelScope,
-        started = SharingStarted.WhileSubscribed(5000),
-        initialValue = ConnectionState.SIMULATION
+        started = SharingStarted.Eagerly,
+        initialValue = if (savedTargetAtLaunch != null) ConnectionState.DISCONNECTED else ConnectionState.SIMULATION
     )
 
     val savedBatteries: StateFlow<List<SavedBatteryEntity>> = repository.savedBatteries.stateIn(
@@ -105,22 +124,26 @@ class BatteryViewModel(application: Application) : AndroidViewModel(application)
         initialValue = emptyList()
     )
 
-    val historySamples: StateFlow<List<TelemetrySampleEntity>> = _historyRange
-        .flatMapLatest { range ->
-            val since = System.currentTimeMillis() - range.windowMs
-            combine(repository.observeSamplesSince(since), _liveBuffer) { dbSamples, buffer ->
-                val merged = (dbSamples + buffer)
-                    .filter { it.timestampMs >= since }
-                    .distinctBy { it.timestampMs / 1000L }
-                    .sortedBy { it.timestampMs }
-                merged
-            }
+    val historySamples: StateFlow<List<TelemetrySampleEntity>> = combine(
+        _historyRange,
+        preferences,
+        _hasRegisteredBattery
+    ) { range, prefs, hasReal ->
+        Triple(range, prefs.simulationModeEnabled, hasReal)
+    }.flatMapLatest { (range, simEnabled, hasReal) ->
+        val since = System.currentTimeMillis() - range.windowMs
+        val realOnly = hasReal && !simEnabled
+        combine(repository.observeSamplesSince(since), _liveBuffer) { dbSamples, buffer ->
+            (dbSamples + buffer)
+                .filter { it.timestampMs >= since && (!realOnly || !it.isSimulated) }
+                .distinctBy { "${it.isSimulated}_${it.timestampMs / 1000L}" }
+                .sortedBy { it.timestampMs }
         }
-        .stateIn(
-            scope = viewModelScope,
-            started = SharingStarted.WhileSubscribed(5000),
-            initialValue = emptyList()
-        )
+    }.stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.WhileSubscribed(5000),
+        initialValue = emptyList()
+    )
 
     private var simJob: Job? = null
     private var lastPersistedMs: Long = 0L
@@ -130,26 +153,137 @@ class BatteryViewModel(application: Application) : AndroidViewModel(application)
     init {
         observeBleTelemetry()
         observeBleConnectionTransitions()
-        seedSimulationBufferIfEmpty()
-        startSimulationLoop()
-        pushWidgetSnapshot(_telemetry.value, force = true)
-        maybeAutoConnectSavedBattery()
+        observePreferencesForBle()
+        bootstrapStateAndAutoConnect()
     }
 
-    private fun maybeAutoConnectSavedBattery() {
+    private fun buildInitialTelemetry(): BatteryTelemetry {
+        val target = savedTargetAtLaunch
+        if (target != null) {
+            return if (!snapshotAtLaunch.isSimulated && snapshotAtLaunch.deviceAddress == target.address) {
+                BatteryTelemetry(
+                    deviceName = snapshotAtLaunch.deviceName,
+                    deviceAddress = target.address,
+                    socPercent = snapshotAtLaunch.socPercent.toFloat(),
+                    packVoltage = snapshotAtLaunch.voltageV,
+                    currentAmps = snapshotAtLaunch.currentA,
+                    remainingCapacityAh = snapshotAtLaunch.remainingAh,
+                    nominalCapacityAh = snapshotAtLaunch.nominalAh,
+                    protocolUsed = target.protocol,
+                    lastUpdatedMs = snapshotAtLaunch.updatedAtMs,
+                    isSimulated = false
+                )
+            } else {
+                BatteryTelemetry(
+                    deviceName = target.name,
+                    deviceAddress = target.address,
+                    socPercent = 0f,
+                    packVoltage = 0f,
+                    currentAmps = 0f,
+                    remainingCapacityAh = 0f,
+                    nominalCapacityAh = 100f,
+                    protocolUsed = target.protocol,
+                    lastUpdatedMs = System.currentTimeMillis(),
+                    isSimulated = false
+                )
+            }
+        }
+        return simulator.nextFrame()
+    }
+
+    private fun bootstrapStateAndAutoConnect() {
         viewModelScope.launch {
-            delay(600L)
-            if (!preferences.value.autoConnectEnabled) return@launch
-            if (bleManager.connectionState.value != ConnectionState.DISCONNECTED) return@launch
-            if (!bleManager.hasBleHardware || !bleManager.hasBlePermissions() || !bleManager.isBluetoothEnabled) return@launch
-            val saved = WidgetSnapshotStore.readLastBleDevice(getApplication()) ?: return@launch
-            bleManager.connect(saved.address, saved.name, saved.protocol, autoConnect = true)
+            val prefs = prefsManager.preferencesFlow.first()
+            bleManager.setPollingInterval(prefs.pollingIntervalMs)
+            bleManager.setAutoReconnectEnabled(prefs.autoConnectEnabled)
+            bleManager.refreshBondedDevices()
+
+            val hasRealInDb = repository.hasSavedBatteries()
+            val savedTarget = WidgetSnapshotStore.readLastBleDevice(getApplication())
+            val hasReal = savedTarget != null || hasRealInDb
+            _hasRegisteredBattery.value = hasReal
+
+            if (hasReal) {
+                // Ensure simulation never stays cached once a real battery is registered
+                if (prefs.simulationModeEnabled) {
+                    prefsManager.update { it.copy(simulationModeEnabled = false) }
+                }
+                repository.clearSimulatedSamples()
+                _liveBuffer.value = _liveBuffer.value.filter { !it.isSimulated }
+
+                // Hydrate last real sample from Room if current snapshot is empty/simulated
+                if (_telemetry.value.isSimulated || _telemetry.value.packVoltage <= 0f) {
+                    val latestReal = repository.getLatestRealSample()
+                    if (latestReal != null) {
+                        _telemetry.value = _telemetry.value.copy(
+                            socPercent = latestReal.socPercent,
+                            packVoltage = latestReal.voltageV,
+                            currentAmps = latestReal.currentA,
+                            lastUpdatedMs = latestReal.timestampMs,
+                            isSimulated = false
+                        )
+                    }
+                }
+                pushWidgetSnapshot(_telemetry.value, force = true)
+                startSimulationLoop()
+                maybeAutoConnectSavedBattery(prefs.autoConnectEnabled)
+            } else {
+                if (prefs.simulationModeEnabled) {
+                    seedSimulationBufferIfEmpty()
+                }
+                pushWidgetSnapshot(_telemetry.value, force = true)
+                startSimulationLoop()
+            }
+        }
+    }
+
+    private fun observePreferencesForBle() {
+        viewModelScope.launch {
+            preferences.collect { prefs ->
+                bleManager.setAutoReconnectEnabled(prefs.autoConnectEnabled)
+                bleManager.setPollingInterval(prefs.pollingIntervalMs)
+            }
+        }
+    }
+
+    private fun maybeAutoConnectSavedBattery(enabledOverride: Boolean? = null) {
+        viewModelScope.launch {
+            val enabled = enabledOverride ?: preferences.value.autoConnectEnabled
+            if (!enabled) return@launch
+            if (bleManager.connectionState.value == ConnectionState.CONNECTED ||
+                bleManager.connectionState.value == ConnectionState.CONNECTING
+            ) return@launch
+            if (!bleManager.hasBleHardware || !bleManager.hasBlePermissions() || !bleManager.isBluetoothEnabled) {
+                return@launch
+            }
+            val saved = WidgetSnapshotStore.readLastBleDevice(getApplication())
+                ?: savedBatteries.value.firstOrNull()?.let {
+                    com.example.widget.SavedAutoConnectTarget(
+                        address = it.address,
+                        name = it.name,
+                        protocol = runCatching { BmsProtocol.valueOf(it.protocolName) }
+                            .getOrDefault(BmsProtocol.AUTO)
+                    )
+                }
+                ?: return@launch
+            bleManager.connectSmart(saved.address, saved.name, saved.protocol)
+        }
+    }
+
+    fun refreshOnResume() {
+        bleManager.refreshBondedDevices()
+        bleManager.refreshNow()
+        if (bleManager.connectionState.value == ConnectionState.DISCONNECTED &&
+            preferences.value.autoConnectEnabled &&
+            _hasRegisteredBattery.value
+        ) {
+            maybeAutoConnectSavedBattery()
         }
     }
 
     private fun pushWidgetSnapshot(sample: BatteryTelemetry, force: Boolean = false) {
         val now = System.currentTimeMillis()
-        if (!force && now - lastWidgetPushMs < 2500L) return
+        if (!force && now - lastWidgetPushMs < 2000L) return
         lastWidgetPushMs = now
         val prefs = preferences.value
         val app = getApplication<Application>()
@@ -164,6 +298,7 @@ class BatteryViewModel(application: Application) : AndroidViewModel(application)
     }
 
     private fun seedSimulationBufferIfEmpty() {
+        if (_liveBuffer.value.any { it.isSimulated }) return
         val now = System.currentTimeMillis()
         val seed = List(36) { idx ->
             val offsetSec = (36 - idx) * 15L
@@ -209,12 +344,32 @@ class BatteryViewModel(application: Application) : AndroidViewModel(application)
             bleManager.connectionState.collect { next ->
                 if (next == ConnectionState.CONNECTED && prev != ConnectionState.CONNECTED) {
                     val t = _telemetry.value
+                    _hasRegisteredBattery.value = true
+                    lastPersistedMs = 0L // Ensure the very first real frame persists immediately
+
+                    // Turn off cached simulation permanently once a real battery connects
+                    prefsManager.update { it.copy(simulationModeEnabled = false) }
+                    _liveBuffer.value = _liveBuffer.value.filter { !it.isSimulated }
+                    repository.clearSimulatedSamples()
+
                     repository.saveBattery(t.deviceAddress, t.deviceName, t.protocolUsed)
-                    WidgetSnapshotStore.saveLastBleDevice(getApplication(), t.deviceAddress, t.deviceName, t.protocolUsed)
+                    WidgetSnapshotStore.saveLastBleDevice(
+                        getApplication(),
+                        t.deviceAddress,
+                        t.deviceName,
+                        t.protocolUsed
+                    )
                     repository.logEvent("INFO", "Conectado por BLE", "${t.deviceName} (${t.deviceAddress})")
                     pushWidgetSnapshot(t, force = true)
                 } else if (next == ConnectionState.DISCONNECTED && prev == ConnectionState.CONNECTED) {
+                    // Save the latest real reading on disconnect
+                    val t = _telemetry.value
+                    if (!t.isSimulated && t.packVoltage > 0f) {
+                        repository.recordSample(t)
+                    }
                     repository.logEvent("WARNING", "Batería desconectada", "Se cerró el enlace Bluetooth LE")
+                    pushWidgetSnapshot(t, force = true)
+                } else if (next == ConnectionState.CONNECTING || next == ConnectionState.SCANNING) {
                     pushWidgetSnapshot(_telemetry.value, force = true)
                 }
                 prev = next
@@ -241,6 +396,8 @@ class BatteryViewModel(application: Application) : AndroidViewModel(application)
     }
 
     private fun recordTelemetrySample(sample: BatteryTelemetry) {
+        if (!sample.isSimulated && sample.packVoltage <= 0f) return
+
         val entity = TelemetrySampleEntity(
             timestampMs = sample.lastUpdatedMs,
             socPercent = sample.socPercent,
@@ -251,10 +408,11 @@ class BatteryViewModel(application: Application) : AndroidViewModel(application)
             deltaMv = sample.deltaCellMv,
             isSimulated = sample.isSimulated
         )
-        _liveBuffer.value = (_liveBuffer.value + entity).takeLast(160)
+        _liveBuffer.value = (_liveBuffer.value + entity).takeLast(180)
 
-        // Persist to Room every ~5 seconds to keep storage lean
-        if (sample.lastUpdatedMs - lastPersistedMs >= 5000L) {
+        // Persist real frames every ~3 seconds (and immediately on first real frame); sim frames every ~8s
+        val persistInterval = if (sample.isSimulated) 8000L else 3000L
+        if (lastPersistedMs == 0L || sample.lastUpdatedMs - lastPersistedMs >= persistInterval) {
             lastPersistedMs = sample.lastUpdatedMs
             viewModelScope.launch {
                 repository.recordSample(sample)
@@ -315,7 +473,7 @@ class BatteryViewModel(application: Application) : AndroidViewModel(application)
 
         if (bleManager.connectionState.value == ConnectionState.CONNECTED) {
             bleManager.setMosfetState(newCharge, newDischarge)
-        } else {
+        } else if (connectionState.value == ConnectionState.SIMULATION) {
             simulator.setMosfet(newCharge, newDischarge)
             _telemetry.value = current.copy(
                 chargeMosEnabled = newCharge,
@@ -339,7 +497,7 @@ class BatteryViewModel(application: Application) : AndroidViewModel(application)
     }
 
     fun connectToDevice(address: String, name: String) {
-        bleManager.connect(address, name, preferences.value.preferredProtocol)
+        bleManager.connectSmart(address, name, preferences.value.preferredProtocol)
     }
 
     fun disconnectBle() {
@@ -351,11 +509,20 @@ class BatteryViewModel(application: Application) : AndroidViewModel(application)
     }
 
     fun deleteSavedBattery(address: String) {
-        viewModelScope.launch { repository.deleteBattery(address) }
+        viewModelScope.launch {
+            repository.deleteBattery(address)
+            WidgetSnapshotStore.clearLastBleDevice(getApplication(), ifMatchesAddress = address)
+            val stillHas = repository.hasSavedBatteries()
+            _hasRegisteredBattery.value = stillHas
+            if (!stillHas && preferences.value.simulationModeEnabled) {
+                seedSimulationBufferIfEmpty()
+            }
+        }
     }
 
     fun clearHistory() {
         _liveBuffer.value = emptyList()
+        lastPersistedMs = 0L
         viewModelScope.launch { repository.clearHistory() }
     }
 
@@ -372,20 +539,46 @@ class BatteryViewModel(application: Application) : AndroidViewModel(application)
     fun setSimulationMode(enabled: Boolean) {
         viewModelScope.launch {
             prefsManager.update { it.copy(simulationModeEnabled = enabled) }
-            if (enabled && _liveBuffer.value.isEmpty()) {
+            if (enabled) {
                 seedSimulationBufferIfEmpty()
+                if (bleManager.connectionState.value != ConnectionState.CONNECTED) {
+                    _telemetry.value = simulator.nextFrame(preferences.value.nominalCapacityOverrideAh)
+                }
+            } else {
+                _liveBuffer.value = _liveBuffer.value.filter { !it.isSimulated }
+                if (bleManager.connectionState.value != ConnectionState.CONNECTED) {
+                    val latestReal = repository.getLatestRealSample()
+                    val saved = WidgetSnapshotStore.readLastBleDevice(getApplication())
+                    if (latestReal != null && saved != null) {
+                        _telemetry.value = _telemetry.value.copy(
+                            deviceName = saved.name,
+                            deviceAddress = saved.address,
+                            socPercent = latestReal.socPercent,
+                            packVoltage = latestReal.voltageV,
+                            currentAmps = latestReal.currentA,
+                            lastUpdatedMs = latestReal.timestampMs,
+                            isSimulated = false
+                        )
+                    }
+                }
             }
+            delay(80L)
+            pushWidgetSnapshot(_telemetry.value, force = true)
         }
     }
 
     fun setUseFahrenheit(enabled: Boolean) {
-        viewModelScope.launch { prefsManager.update { it.copy(useFahrenheit = enabled) } }
+        viewModelScope.launch {
+            prefsManager.update { it.copy(useFahrenheit = enabled) }
+            delay(80L)
+            pushWidgetSnapshot(_telemetry.value, force = true)
+        }
     }
 
     fun setDarkTheme(enabled: Boolean) {
         viewModelScope.launch {
             prefsManager.update { it.copy(useDarkTheme = enabled) }
-            delay(100L)
+            delay(80L)
             pushWidgetSnapshot(_telemetry.value, force = true)
         }
     }
@@ -393,8 +586,17 @@ class BatteryViewModel(application: Application) : AndroidViewModel(application)
     fun setAutoConnectEnabled(enabled: Boolean) {
         viewModelScope.launch {
             prefsManager.update { it.copy(autoConnectEnabled = enabled) }
-            if (enabled) maybeAutoConnectSavedBattery()
+            bleManager.setAutoReconnectEnabled(enabled)
+            if (enabled) maybeAutoConnectSavedBattery(enabledOverride = true)
         }
+    }
+
+    fun updateWidgetCustomization(transform: (WidgetCustomization) -> WidgetCustomization) {
+        val updated = transform(_widgetCustomization.value)
+        _widgetCustomization.value = updated
+        val app = getApplication<Application>()
+        WidgetSnapshotStore.saveCustomization(app, updated)
+        SakoWidgetUpdater.updateAll(app)
     }
 
     fun setProtocol(protocol: BmsProtocol) {
@@ -437,6 +639,16 @@ class BatteryViewModel(application: Application) : AndroidViewModel(application)
     override fun onCleared() {
         super.onCleared()
         simJob?.cancel()
+        val t = _telemetry.value
+        if (!t.isSimulated && t.packVoltage > 0f) {
+            WidgetSnapshotStore.saveSnapshot(
+                context = getApplication(),
+                telemetry = t,
+                connectionState = connectionState.value,
+                useFahrenheit = preferences.value.useFahrenheit,
+                useDarkTheme = preferences.value.useDarkTheme
+            )
+        }
         bleManager.release()
     }
 }

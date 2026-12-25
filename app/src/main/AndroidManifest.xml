@@ -69,6 +69,32 @@
                 android:name="android.appwidget.provider"
                 android:resource="@xml/sako_wide_widget_info" />
         </receiver>
+
+        <receiver
+            android:name=".widget.SakoMiniWidgetProvider"
+            android:exported="true"
+            android:label="@string/widget_mini_title">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <action android:name="com.example.ACTION_REFRESH_WIDGET" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/sako_mini_widget_info" />
+        </receiver>
+
+        <receiver
+            android:name=".widget.SakoStripWidgetProvider"
+            android:exported="true"
+            android:label="@string/widget_strip_title">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <action android:name="com.example.ACTION_REFRESH_WIDGET" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/sako_strip_widget_info" />
+        </receiver>
     </application>
 
 </manifest>

@@ -48,6 +48,9 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
 import com.example.R
 import com.example.model.BatteryFlowState
 import com.example.model.BatteryTelemetry
@@ -63,15 +66,15 @@ import kotlin.math.sin
 
 /**
  * Authentic Apple Watch / iOS Home Battery Widget Hero Card:
- * - Lush rounded-cap circular battery ring with subtle animated glint when flowing
- * - Odometer-style bold tabular SOC percentage + status pill
- * - Full-width Apple Battery pill progress bar with continuous specular sheen
+ * - Zero-recomposition draw-phase battery ring animation
+ * - Lifecycle-aware pause when standby or backgrounded
+ * - Render-thread-only parallax scaling on scroll
  */
 @Composable
 fun TeslaBatteryHero(
     telemetry: BatteryTelemetry,
     lowSocThreshold: Int,
-    scrollOffsetPx: Float = 0f,
+    scrollOffsetProvider: () -> Float = { 0f },
     modifier: Modifier = Modifier
 ) {
     val animatedSoc by animateFloatAsState(
@@ -95,25 +98,29 @@ fun TeslaBatteryHero(
     }
     val accent by animateColorAsState(
         targetValue = targetAccent,
-        animationSpec = tween(480),
+        animationSpec = tween(420),
         label = "apple_hero_accent"
     )
 
-    var pulsePhase by remember { mutableFloatStateOf(0f) }
+    val pulsePhase = remember { mutableFloatStateOf(0f) }
     val currentFlowState = telemetry.flowState
-    LaunchedEffect(currentFlowState) {
-        var lastNs = 0L
-        while (true) {
-            withFrameNanos { nowNs ->
-                if (lastNs != 0L) {
-                    val dt = ((nowNs - lastNs) / 1_000_000_000f).coerceAtMost(0.05f)
-                    pulsePhase = (pulsePhase + dt * 2.2f) % (2f * PI.toFloat())
+    val shouldPulse = currentFlowState != BatteryFlowState.STANDBY || telemetry.protectionFlags.hasAnyAlert
+    val lifecycleOwner = LocalLifecycleOwner.current
+    LaunchedEffect(shouldPulse, lifecycleOwner) {
+        if (!shouldPulse) return@LaunchedEffect
+        lifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            var lastNs = 0L
+            while (true) {
+                withFrameNanos { nowNs ->
+                    if (lastNs != 0L) {
+                        val dt = ((nowNs - lastNs) / 1_000_000_000f).coerceAtMost(0.05f)
+                        pulsePhase.floatValue = (pulsePhase.floatValue + dt * 2.2f) % (2f * PI.toFloat())
+                    }
+                    lastNs = nowNs
                 }
-                lastNs = nowNs
             }
         }
     }
-    val breath = 0.5f + 0.5f * sin(pulsePhase)
 
     val statusText = when {
         telemetry.protectionFlags.hasAnyAlert -> stringResource(R.string.state_protection)
@@ -129,14 +136,13 @@ fun TeslaBatteryHero(
         BatteryFlowState.STANDBY -> stringResource(R.string.label_system_idle)
     }
 
-    val parallaxScale = (1f - (scrollOffsetPx / 2400f)).coerceIn(0.95f, 1f)
-
     TeslaCard(
         modifier = modifier
             .fillMaxWidth()
             .graphicsLayer {
-                scaleX = parallaxScale
-                scaleY = parallaxScale
+                val s = (1f - (scrollOffsetProvider() / 2400f)).coerceIn(0.95f, 1f)
+                scaleX = s
+                scaleY = s
             }
     ) {
         Column(
@@ -149,12 +155,19 @@ fun TeslaBatteryHero(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(20.dp)
             ) {
-                // Iconic Apple Watch Battery Ring
+                // Iconic Apple Watch Battery Ring (draw-phase-only animation)
                 Box(
                     modifier = Modifier.size(116.dp),
                     contentAlignment = Alignment.Center
                 ) {
                     val trackColor = accent.copy(alpha = 0.14f)
+                    val sweepBrush = remember(accent) {
+                        Brush.sweepGradient(
+                            0.0f to accent.copy(alpha = 0.72f),
+                            0.5f to accent,
+                            1.0f to accent.copy(alpha = 0.92f)
+                        )
+                    }
                     Canvas(modifier = Modifier.fillMaxSize()) {
                         val stroke = 12.dp.toPx()
                         val diameter = size.minDimension - stroke
@@ -173,11 +186,7 @@ fun TeslaBatteryHero(
 
                         val sweep = (animatedSoc / 100f) * 360f
                         drawArc(
-                            brush = Brush.sweepGradient(
-                                0.0f to accent.copy(alpha = 0.72f),
-                                0.5f to accent,
-                                1.0f to accent.copy(alpha = 0.92f)
-                            ),
+                            brush = sweepBrush,
                             startAngle = -90f,
                             sweepAngle = sweep.coerceAtLeast(4f),
                             useCenter = false,
@@ -186,14 +195,14 @@ fun TeslaBatteryHero(
                             style = Stroke(width = stroke, cap = StrokeCap.Round)
                         )
 
-                        // Soft luminous end-cap beacon while charging/discharging
                         if (currentFlowState != BatteryFlowState.STANDBY) {
+                            val breath = 0.5f + 0.5f * sin(pulsePhase.floatValue)
                             val angleRad = Math.toRadians((-90f + sweep).toDouble())
                             val radius = diameter / 2f
                             val cx = size.width / 2f + (radius * cos(angleRad)).toFloat()
                             val cy = size.height / 2f + (radius * sin(angleRad)).toFloat()
                             drawCircle(
-                                color = Color.White.copy(alpha = 0.55f + 0.35f * breath),
+                                color = Color.White.copy(alpha = 0.50f + 0.38f * breath),
                                 radius = 3.2.dp.toPx(),
                                 center = Offset(cx, cy)
                             )
@@ -207,6 +216,7 @@ fun TeslaBatteryHero(
                         modifier = Modifier
                             .size(40.dp)
                             .graphicsLayer {
+                                val breath = 0.5f + 0.5f * sin(pulsePhase.floatValue)
                                 val s = if (currentFlowState == BatteryFlowState.CHARGING) 1f + 0.06f * breath else 1f
                                 scaleX = s
                                 scaleY = s
@@ -219,8 +229,8 @@ fun TeslaBatteryHero(
                     StatusPill(
                         label = statusText,
                         accentColor = accent,
-                        isPulsing = currentFlowState != BatteryFlowState.STANDBY || telemetry.protectionFlags.hasAnyAlert,
-                        pulseAlpha = 0.45f + 0.55f * breath
+                        isPulsing = shouldPulse,
+                        pulseAlphaProvider = { 0.45f + 0.55f * (0.5f + 0.5f * sin(pulsePhase.floatValue)) }
                     )
                     Spacer(modifier = Modifier.height(6.dp))
                     Row(verticalAlignment = Alignment.Bottom) {

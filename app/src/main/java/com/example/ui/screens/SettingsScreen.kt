@@ -73,7 +73,9 @@ import com.example.model.BmsProtocol
 import com.example.model.ConnectionState
 import com.example.model.ConsoleLogEntry
 import com.example.model.ScannedBleDevice
+import com.example.model.WidgetCustomization
 import com.example.ui.components.TeslaCard
+import com.example.ui.components.WidgetStudioCard
 import com.example.ui.theme.AmberEnergy
 import com.example.ui.theme.ElectricCyan
 import com.example.ui.theme.ElectricEmerald
@@ -86,9 +88,12 @@ fun SettingsScreen(
     hasBleHardware: Boolean,
     hasBlePermissions: Boolean,
     isBluetoothEnabled: Boolean,
+    isLocationEnabled: Boolean,
     scannedDevices: List<ScannedBleDevice>,
+    bondedDevices: List<ScannedBleDevice>,
     savedBatteries: List<SavedBatteryEntity>,
     preferences: AppPreferences,
+    widgetCustomization: WidgetCustomization,
     consoleLogs: List<ConsoleLogEntry>,
     onStartScan: () -> Unit,
     onStopScan: () -> Unit,
@@ -99,6 +104,7 @@ fun SettingsScreen(
     onSetUseFahrenheit: (Boolean) -> Unit,
     onSetDarkTheme: (Boolean) -> Unit,
     onSetAutoConnect: (Boolean) -> Unit,
+    onUpdateWidgetCustomization: ((WidgetCustomization) -> WidgetCustomization) -> Unit,
     onSetProtocol: (BmsProtocol) -> Unit,
     onSetPollingInterval: (Long) -> Unit,
     onSetFilterBmsOnly: (Boolean) -> Unit,
@@ -133,10 +139,13 @@ fun SettingsScreen(
         if (allGranted) onStartScan()
     }
 
-    val context = LocalContext.current
-    val pinUnsupportedMsg = stringResource(R.string.widget_pin_unsupported)
     val visibleDevices = remember(scannedDevices, preferences.filterBmsOnly) {
         if (preferences.filterBmsOnly) scannedDevices.filter { it.isLikelyBms } else scannedDevices
+    }
+    val visibleBonded = remember(bondedDevices, scannedDevices, preferences.filterBmsOnly) {
+        val scannedAddrs = scannedDevices.map { it.address }.toSet()
+        val base = bondedDevices.filter { it.address !in scannedAddrs }
+        if (preferences.filterBmsOnly) base.filter { it.isLikelyBms } else base
     }
 
     Box(modifier = modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
@@ -155,128 +164,18 @@ fun SettingsScreen(
                 )
             }
 
-            // Apple-style Widgets de Inicio & Auto-Reconnect Card
+            // Stackable & Customizable Widgets Studio Card
             item {
-                TeslaCard(modifier = Modifier.fillMaxWidth()) {
-                    Column(
-                        modifier = Modifier.padding(16.dp),
-                        verticalArrangement = Arrangement.spacedBy(12.dp)
-                    ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.Widgets,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.size(18.dp)
-                            )
-                            Text(
-                                text = stringResource(R.string.section_widgets).uppercase(),
-                                style = MaterialTheme.typography.labelMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-
-                        PreferenceSwitchRow(
-                            title = stringResource(R.string.pref_auto_connect),
-                            subtitle = stringResource(R.string.pref_auto_connect_desc),
-                            checked = preferences.autoConnectEnabled,
-                            accent = ElectricEmerald,
-                            onCheckedChange = onSetAutoConnect,
-                            modifier = Modifier.testTag("auto_connect_switch")
-                        )
-
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(10.dp)
-                        ) {
-                            Surface(
-                                modifier = Modifier.weight(1f),
-                                shape = RoundedCornerShape(16.dp),
-                                color = MaterialTheme.colorScheme.surfaceContainerHigh
-                            ) {
-                                Column(modifier = Modifier.padding(12.dp)) {
-                                    Text(
-                                        text = stringResource(R.string.widget_compact_title),
-                                        style = MaterialTheme.typography.titleMedium,
-                                        color = MaterialTheme.colorScheme.onSurface
-                                    )
-                                    Text(
-                                        text = stringResource(R.string.widget_compact_desc),
-                                        style = MaterialTheme.typography.bodyMedium,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        maxLines = 2
-                                    )
-                                    Spacer(modifier = Modifier.height(10.dp))
-                                    Button(
-                                        onClick = {
-                                            val ok = SakoWidgetUpdater.requestPinWidget(context, wide = false)
-                                            if (!ok) {
-                                                Toast.makeText(context, pinUnsupportedMsg, Toast.LENGTH_LONG).show()
-                                            }
-                                        },
-                                        shape = CircleShape,
-                                        colors = ButtonDefaults.buttonColors(
-                                            containerColor = MaterialTheme.colorScheme.primary,
-                                            contentColor = MaterialTheme.colorScheme.onPrimary
-                                        ),
-                                        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .testTag("add_compact_widget_button")
-                                    ) {
-                                        Text(stringResource(R.string.action_add_widget))
-                                    }
-                                }
-                            }
-
-                            Surface(
-                                modifier = Modifier.weight(1f),
-                                shape = RoundedCornerShape(16.dp),
-                                color = MaterialTheme.colorScheme.surfaceContainerHigh
-                            ) {
-                                Column(modifier = Modifier.padding(12.dp)) {
-                                    Text(
-                                        text = stringResource(R.string.widget_wide_title),
-                                        style = MaterialTheme.typography.titleMedium,
-                                        color = MaterialTheme.colorScheme.onSurface
-                                    )
-                                    Text(
-                                        text = stringResource(R.string.widget_wide_desc),
-                                        style = MaterialTheme.typography.bodyMedium,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        maxLines = 2
-                                    )
-                                    Spacer(modifier = Modifier.height(10.dp))
-                                    Button(
-                                        onClick = {
-                                            val ok = SakoWidgetUpdater.requestPinWidget(context, wide = true)
-                                            if (!ok) {
-                                                Toast.makeText(context, pinUnsupportedMsg, Toast.LENGTH_LONG).show()
-                                            }
-                                        },
-                                        shape = CircleShape,
-                                        colors = ButtonDefaults.buttonColors(
-                                            containerColor = MaterialTheme.colorScheme.primary,
-                                            contentColor = MaterialTheme.colorScheme.onPrimary
-                                        ),
-                                        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .testTag("add_wide_widget_button")
-                                    ) {
-                                        Text(stringResource(R.string.action_add_widget))
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
+                WidgetStudioCard(
+                    autoConnectEnabled = preferences.autoConnectEnabled,
+                    appDarkTheme = preferences.useDarkTheme,
+                    customization = widgetCustomization,
+                    onSetAutoConnect = onSetAutoConnect,
+                    onUpdateCustomization = onUpdateWidgetCustomization
+                )
             }
 
-            // Real BLE Scanner Card
+            // Real BLE + Bonded + Classic Discovery Card
             item {
                 TeslaCard(modifier = Modifier.fillMaxWidth()) {
                     Column(modifier = Modifier.padding(16.dp)) {
@@ -406,15 +305,43 @@ fun SettingsScreen(
                                 )
                             }
 
-                            if (visibleDevices.isEmpty()) {
+                            if (!isLocationEnabled) {
                                 Spacer(modifier = Modifier.height(6.dp))
+                                Text(
+                                    text = stringResource(R.string.ble_location_hint_emui),
+                                    style = MaterialTheme.typography.bodyMedium.copy(fontSize = 12.sp),
+                                    color = AmberEnergy
+                                )
+                            }
+
+                            // Paired devices directly from Android/EMUI Bluetooth settings
+                            if (visibleBonded.isNotEmpty()) {
+                                Spacer(modifier = Modifier.height(10.dp))
+                                Text(
+                                    text = stringResource(R.string.ble_bonded_section).uppercase(),
+                                    style = MaterialTheme.typography.labelMedium.copy(fontSize = 10.sp),
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                                Spacer(modifier = Modifier.height(6.dp))
+                                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    visibleBonded.forEach { device ->
+                                        BleDeviceRow(
+                                            device = device,
+                                            onClick = { onConnectDevice(device.address, device.name) }
+                                        )
+                                    }
+                                }
+                            }
+
+                            if (visibleDevices.isEmpty() && visibleBonded.isEmpty()) {
+                                Spacer(modifier = Modifier.height(8.dp))
                                 Text(
                                     text = stringResource(R.string.empty_scan_results),
                                     style = MaterialTheme.typography.bodyMedium,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
-                            } else {
-                                Spacer(modifier = Modifier.height(8.dp))
+                            } else if (visibleDevices.isNotEmpty()) {
+                                Spacer(modifier = Modifier.height(10.dp))
                                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                     visibleDevices.forEach { device ->
                                         BleDeviceRow(
@@ -774,6 +701,20 @@ private fun BleDeviceRow(
                             )
                         }
                     }
+                    if (device.isBonded || device.source == "BT") {
+                        Box(
+                            modifier = Modifier
+                                .clip(CircleShape)
+                                .background(ElectricCyan.copy(alpha = 0.16f))
+                                .padding(horizontal = 6.dp, vertical = 2.dp)
+                        ) {
+                            Text(
+                                text = device.source,
+                                style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp),
+                                color = ElectricCyan
+                            )
+                        }
+                    }
                 }
                 Text(
                     text = device.address,
@@ -782,21 +723,23 @@ private fun BleDeviceRow(
                 )
             }
             Spacer(modifier = Modifier.width(8.dp))
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(4.dp)
-            ) {
-                Icon(
-                    imageVector = Icons.Rounded.SignalCellularAlt,
-                    contentDescription = stringResource(R.string.cd_rssi_signal),
-                    tint = if (device.rssi >= -68) ElectricEmerald else AmberEnergy,
-                    modifier = Modifier.size(16.dp)
-                )
-                Text(
-                    text = "${device.rssi} dBm",
-                    style = TelemetryMonoStyle.copy(fontSize = 11.sp),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
+            if (device.rssi != 0) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.SignalCellularAlt,
+                        contentDescription = stringResource(R.string.cd_rssi_signal),
+                        tint = if (device.rssi >= -68) ElectricEmerald else AmberEnergy,
+                        modifier = Modifier.size(16.dp)
+                    )
+                    Text(
+                        text = "${device.rssi} dBm",
+                        style = TelemetryMonoStyle.copy(fontSize = 11.sp),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
             }
         }
     }

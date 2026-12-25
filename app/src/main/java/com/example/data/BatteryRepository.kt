@@ -32,14 +32,23 @@ class BatteryRepository(private val dao: SakoDao) {
                 isSimulated = telemetry.isSimulated
             )
         )
-        // Retain last 24 hours of samples to keep database compact
-        val cutoff = System.currentTimeMillis() - 24L * 60L * 60L * 1000L
+        // Retain up to 14 days (capped at 20,000 rows) so real battery history persists reliably
+        val cutoff = System.currentTimeMillis() - 14L * 24L * 60L * 60L * 1000L
         dao.pruneSamplesOlderThan(cutoff)
+        dao.keepLatestSamples(20_000)
     }
 
     suspend fun clearHistory() {
         dao.clearAllSamples()
     }
+
+    suspend fun clearSimulatedSamples() {
+        dao.clearSimulatedSamples()
+    }
+
+    suspend fun getLatestRealSample(): TelemetrySampleEntity? = dao.getLatestRealSample()
+
+    suspend fun hasSavedBatteries(): Boolean = dao.getSavedBatteryCount() > 0
 
     suspend fun saveBattery(address: String, name: String, protocol: BmsProtocol) {
         dao.upsertSavedBattery(

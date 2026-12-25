@@ -77,6 +77,7 @@ fun InteractiveTelemetryChart(
     val padRange = (padMax - padMin).coerceAtLeast(0.1f)
 
     val gridColor = MaterialTheme.colorScheme.outlineVariant
+    val dashEffect = remember { PathEffect.dashPathEffect(floatArrayOf(6f, 8f), 0f) }
     val activePoint = scrubIndex?.let { points.getOrNull(it) } ?: points.last()
 
     val animatedLatest by animateFloatAsState(
@@ -152,7 +153,6 @@ fun InteractiveTelemetryChart(
                 val stepX = w / (points.size - 1).coerceAtLeast(1)
 
                 // Horizontal dashed gridlines
-                val dashEffect = PathEffect.dashPathEffect(floatArrayOf(6f, 8f), 0f)
                 for (row in 0..3) {
                     val y = h * (row / 3f)
                     drawLine(

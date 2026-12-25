@@ -44,7 +44,8 @@ enum class HistoryRange(val label: String, val windowMs: Long) {
     MIN_1("1m", 60_000L),
     MIN_15("15m", 15 * 60_000L),
     HOUR_1("1h", 60 * 60_000L),
-    HOUR_24("24h", 24 * 60 * 60_000L)
+    HOUR_24("24h", 24 * 60 * 60_000L),
+    DAYS_7("7d", 7L * 24 * 60 * 60_000L)
 }
 
 data class ProtectionFlags(
@@ -172,7 +173,34 @@ data class ScannedBleDevice(
     val name: String,
     val rssi: Int,
     val isLikelyBms: Boolean,
+    val isBonded: Boolean = false,
+    val source: String = "BLE",
     val lastSeenMs: Long = System.currentTimeMillis()
+)
+
+enum class WidgetThemeMode(val label: String) {
+    FOLLOW_APP("Auto"),
+    LIGHT("Claro"),
+    DARK("Oscuro"),
+    GLASS("Cristal")
+}
+
+enum class WidgetCornerStyle(val label: String) {
+    ROUNDED("Tarjeta"),
+    COMPACT("Compacto"),
+    FLAT("Integrado")
+}
+
+data class WidgetCustomization(
+    val themeMode: WidgetThemeMode = WidgetThemeMode.FOLLOW_APP,
+    val cornerStyle: WidgetCornerStyle = WidgetCornerStyle.ROUNDED,
+    val showPower: Boolean = true,
+    val showVoltageCurrent: Boolean = true,
+    val showTemp: Boolean = true,
+    val showDelta: Boolean = true,
+    val showEta: Boolean = true,
+    val showUpdated: Boolean = true,
+    val showSourceBadge: Boolean = true
 )
 
 data class ConsoleLogEntry(

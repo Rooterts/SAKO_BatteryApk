@@ -135,14 +135,27 @@
     <string name="cd_alert_icon">Alerta del sistema</string>
 
     <!-- Widgets & Auto-Connect -->
-    <string name="section_widgets">Widgets de inicio</string>
-    <string name="widget_compact_title">Batería compacta (2×2)</string>
-    <string name="widget_compact_desc">SOC, potencia y estado de tu batería SAKO en un vistazo</string>
-    <string name="widget_wide_title">Panel completo (4×2)</string>
-    <string name="widget_wide_desc">SOC, potencia, voltaje, corriente, temperatura y ΔV</string>
+    <string name="section_widgets">Widgets y tarjetas apilables</string>
+    <string name="widget_mini_title">Mini (2×1)</string>
+    <string name="widget_mini_desc">Barra ultracompacta con SOC y potencia para apilar</string>
+    <string name="widget_compact_title">Compacta (2×2)</string>
+    <string name="widget_compact_desc">Tarjeta cuadrada estilo Apple Battery</string>
+    <string name="widget_strip_title">Barra (4×1)</string>
+    <string name="widget_strip_desc">Tira horizontal compatible con stacks del sistema</string>
+    <string name="widget_wide_title">Panel (4×2)</string>
+    <string name="widget_wide_desc">Tarjeta completa con métricas personalizables</string>
+    <string name="widget_customize_title">Personalizar widgets</string>
+    <string name="widget_theme_label">Estilo de tarjeta</string>
+    <string name="widget_corners_label">Bordes</string>
+    <string name="widget_metrics_label">Datos visibles</string>
+    <string name="widget_stack_hint">Redimensionables de 2×1 a 4×2 en MagicOS, One UI y Android 12+. Mantenlo pulsado para apilarlo con otras tarjetas del sistema.</string>
     <string name="action_add_widget">Añadir</string>
     <string name="pref_auto_connect">Auto-conectar batería cercana</string>
-    <string name="pref_auto_connect_desc">Se reconecta automáticamente a tu última batería SAKO guardada cuando está al alcance</string>
+    <string name="pref_auto_connect_desc">Reconecta automáticamente rápido a tu última batería SAKO guardada cuando está al alcance</string>
     <string name="cd_widget_refresh">Actualizar datos del widget</string>
     <string name="widget_pin_unsupported">Mantén pulsada la pantalla de inicio para añadir el widget SAKO Energy</string>
+    <string name="ble_bonded_section">Emparejados en el teléfono</string>
+    <string name="ble_location_hint_emui">En teléfonos Huawei/EMUI o Honor, activa Ubicación (GPS) si el escáner no detecta dispositivos cercanos, o elige la batería desde Emparejados.</string>
+    <string name="status_reconnecting">RECONECTANDO…</string>
+    <string name="label_last_reading">Última lectura</string>
 </resources>

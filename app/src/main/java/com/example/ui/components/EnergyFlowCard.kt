@@ -33,6 +33,7 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -45,6 +46,9 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
 import com.example.R
 import com.example.model.BatteryFlowState
 import com.example.model.BatteryTelemetry
@@ -65,37 +69,40 @@ fun EnergyFlowCard(
     val inputWatts = if (isCharging) telemetry.absPowerWatts else 0f
     val loadWatts = if (isDischarging) telemetry.absPowerWatts else 0f
 
-    var flowPhase by remember { mutableFloatStateOf(0f) }
+    val flowPhase = remember { mutableFloatStateOf(0f) }
     val normalizedRate = (0.32f + telemetry.absPowerWatts / 2500f).coerceIn(0.32f, 1.35f)
     val flowing = isCharging || isDischarging
+    val lifecycleOwner = LocalLifecycleOwner.current
 
-    LaunchedEffect(flowing, normalizedRate) {
+    LaunchedEffect(flowing, normalizedRate, lifecycleOwner) {
         if (!flowing) return@LaunchedEffect
-        var lastNs = 0L
-        while (true) {
-            withFrameNanos { nowNs ->
-                if (lastNs != 0L) {
-                    val dt = ((nowNs - lastNs) / 1_000_000_000f).coerceAtMost(0.05f)
-                    flowPhase = (flowPhase + dt * normalizedRate * 0.62f) % 1f
+        lifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            var lastNs = 0L
+            while (true) {
+                withFrameNanos { nowNs ->
+                    if (lastNs != 0L) {
+                        val dt = ((nowNs - lastNs) / 1_000_000_000f).coerceAtMost(0.05f)
+                        flowPhase.floatValue = (flowPhase.floatValue + dt * normalizedRate * 0.62f) % 1f
+                    }
+                    lastNs = nowNs
                 }
-                lastNs = nowNs
             }
         }
     }
 
     val solarAccent by animateColorAsState(
         if (isCharging) AppleOrangeLight else MaterialTheme.colorScheme.outline,
-        tween(420),
+        tween(380),
         label = "apple_solar"
     )
     val batteryAccent by animateColorAsState(
         if (flowing) AppleGreenLight else MaterialTheme.colorScheme.outline,
-        tween(420),
+        tween(380),
         label = "apple_bat"
     )
     val loadAccent by animateColorAsState(
         if (isDischarging) AppleBlueLight else MaterialTheme.colorScheme.outline,
-        tween(420),
+        tween(380),
         label = "apple_load"
     )
     val separatorColor = MaterialTheme.colorScheme.outlineVariant
@@ -126,65 +133,60 @@ fun EnergyFlowCard(
                     .fillMaxWidth()
                     .height(178.dp)
             ) {
-                Canvas(modifier = Modifier.fillMaxSize()) {
-                    val w = size.width
-                    val h = size.height
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .drawWithCache {
+                            val w = size.width
+                            val h = size.height
 
-                    val solarPos = Offset(w * 0.50f, 34.dp.toPx())
-                    val batPos = Offset(w * 0.19f, h - 50.dp.toPx())
-                    val loadPos = Offset(w * 0.81f, h - 50.dp.toPx())
+                            val solarPos = Offset(w * 0.50f, 34.dp.toPx())
+                            val batPos = Offset(w * 0.19f, h - 50.dp.toPx())
+                            val loadPos = Offset(w * 0.81f, h - 50.dp.toPx())
 
-                    val solarToBat = Path().apply {
-                        moveTo(solarPos.x - 24.dp.toPx(), solarPos.y + 20.dp.toPx())
-                        cubicTo(
-                            w * 0.25f, h * 0.28f,
-                            batPos.x, h * 0.42f,
-                            batPos.x + 6.dp.toPx(), batPos.y - 26.dp.toPx()
-                        )
-                    }
+                            val solarToBat = Path().apply {
+                                moveTo(solarPos.x - 24.dp.toPx(), solarPos.y + 20.dp.toPx())
+                                cubicTo(
+                                    w * 0.25f, h * 0.28f,
+                                    batPos.x, h * 0.42f,
+                                    batPos.x + 6.dp.toPx(), batPos.y - 26.dp.toPx()
+                                )
+                            }
+                            val batToLoad = Path().apply {
+                                moveTo(batPos.x + 30.dp.toPx(), batPos.y)
+                                cubicTo(
+                                    w * 0.42f, batPos.y + 18.dp.toPx(),
+                                    w * 0.58f, loadPos.y + 18.dp.toPx(),
+                                    loadPos.x - 30.dp.toPx(), loadPos.y
+                                )
+                            }
 
-                    val batToLoad = Path().apply {
-                        moveTo(batPos.x + 30.dp.toPx(), batPos.y)
-                        cubicTo(
-                            w * 0.42f, batPos.y + 18.dp.toPx(),
-                            w * 0.58f, loadPos.y + 18.dp.toPx(),
-                            loadPos.x - 30.dp.toPx(), loadPos.y
-                        )
-                    }
-
-                    drawPath(
-                        path = solarToBat,
-                        color = separatorColor,
-                        style = Stroke(width = 2.dp.toPx(), cap = StrokeCap.Round)
-                    )
-                    drawPath(
-                        path = batToLoad,
-                        color = separatorColor,
-                        style = Stroke(width = 2.dp.toPx(), cap = StrokeCap.Round)
-                    )
-
-                    if (isCharging) {
-                        drawPath(
-                            path = solarToBat,
-                            brush = Brush.verticalGradient(
+                            val solarMeasure = PathMeasure().apply { setPath(solarToBat, false) }
+                            val loadMeasure = PathMeasure().apply { setPath(batToLoad, false) }
+                            val baseStroke = Stroke(width = 2.dp.toPx(), cap = StrokeCap.Round)
+                            val activeStroke = Stroke(width = 2.8.dp.toPx(), cap = StrokeCap.Round)
+                            val solarBrush = Brush.verticalGradient(
                                 colors = listOf(AppleOrangeLight.copy(alpha = 0.65f), AppleGreenLight.copy(alpha = 0.72f))
-                            ),
-                            style = Stroke(width = 2.8.dp.toPx(), cap = StrokeCap.Round)
-                        )
-                        drawAppleComet(solarToBat, flowPhase, AppleOrangeLight, AppleGreenLight)
-                    }
-
-                    if (isDischarging) {
-                        drawPath(
-                            path = batToLoad,
-                            brush = Brush.horizontalGradient(
+                            )
+                            val loadBrush = Brush.horizontalGradient(
                                 colors = listOf(AppleGreenLight.copy(alpha = 0.65f), AppleBlueLight.copy(alpha = 0.78f))
-                            ),
-                            style = Stroke(width = 2.8.dp.toPx(), cap = StrokeCap.Round)
-                        )
-                        drawAppleComet(batToLoad, flowPhase, AppleGreenLight, AppleBlueLight)
-                    }
-                }
+                            )
+
+                            onDrawBehind {
+                                drawPath(path = solarToBat, color = separatorColor, style = baseStroke)
+                                drawPath(path = batToLoad, color = separatorColor, style = baseStroke)
+
+                                if (isCharging) {
+                                    drawPath(path = solarToBat, brush = solarBrush, style = activeStroke)
+                                    drawAppleComet(solarMeasure, flowPhase.floatValue, AppleOrangeLight, AppleGreenLight)
+                                }
+                                if (isDischarging) {
+                                    drawPath(path = batToLoad, brush = loadBrush, style = activeStroke)
+                                    drawAppleComet(loadMeasure, flowPhase.floatValue, AppleGreenLight, AppleBlueLight)
+                                }
+                            }
+                        }
+                )
 
                 AppleFlowNode(
                     icon = Icons.Rounded.WbSunny,
@@ -220,18 +222,16 @@ fun EnergyFlowCard(
 }
 
 private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawAppleComet(
-    path: Path,
+    measure: PathMeasure,
     phase: Float,
     startColor: Color,
     endColor: Color
 ) {
-    val measure = PathMeasure()
-    measure.setPath(path, false)
     val len = measure.length
     if (len <= 0f) return
 
     val beads = 2
-    val tailSteps = 8
+    val tailSteps = 6
     val tailSpan = 0.18f
     for (b in 0 until beads) {
         val head = (phase + b.toFloat() / beads) % 1f

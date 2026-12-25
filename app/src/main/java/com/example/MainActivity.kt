@@ -61,14 +61,18 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -77,6 +81,9 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.model.AppTab
@@ -148,6 +155,7 @@ fun SakoEnergyApp(viewModel: BatteryViewModel = viewModel()) {
     val preferences by viewModel.preferences.collectAsStateWithLifecycle()
     val activeScenario by viewModel.activeScenario.collectAsStateWithLifecycle()
     val scannedDevices by viewModel.scannedDevices.collectAsStateWithLifecycle()
+    val bondedDevices by viewModel.bondedDevices.collectAsStateWithLifecycle()
     val savedBatteries by viewModel.savedBatteries.collectAsStateWithLifecycle()
     val historySamples by viewModel.historySamples.collectAsStateWithLifecycle()
     val events by viewModel.events.collectAsStateWithLifecycle()
@@ -156,6 +164,25 @@ fun SakoEnergyApp(viewModel: BatteryViewModel = viewModel()) {
     val consoleLogs by viewModel.consoleLogs.collectAsStateWithLifecycle()
     val statusMessage by viewModel.statusMessage.collectAsStateWithLifecycle()
     val pendingMosfet by viewModel.pendingMosfetRequest.collectAsStateWithLifecycle()
+    val widgetCustomization by viewModel.widgetCustomization.collectAsStateWithLifecycle()
+
+    // Re-check Bluetooth/Location/Permissions and fast-refresh telemetry every time app resumes
+    val lifecycleOwner = LocalLifecycleOwner.current
+    var resumeTick by remember { mutableIntStateOf(0) }
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                resumeTick++
+                viewModel.refreshOnResume()
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+
+    val hasBlePermissionsNow = remember(resumeTick) { viewModel.bleManager.hasBlePermissions() }
+    val isBluetoothEnabledNow = remember(resumeTick) { viewModel.bleManager.isBluetoothEnabled }
+    val isLocationEnabledNow = remember(resumeTick) { viewModel.bleManager.isLocationEnabled }
 
     val snackbarHostState = remember { SnackbarHostState() }
     LaunchedEffect(statusMessage) {
@@ -186,13 +213,13 @@ fun SakoEnergyApp(viewModel: BatteryViewModel = viewModel()) {
                 transitionSpec = {
                     val forward = targetState.ordinal > initialState.ordinal
                     val slideSpec = spring<androidx.compose.ui.unit.IntOffset>(
-                        dampingRatio = 0.88f,
+                        dampingRatio = 0.9f,
                         stiffness = Spring.StiffnessMediumLow
                     )
-                    (fadeIn(tween(240)) + slideInHorizontally(slideSpec) { w ->
-                        if (forward) w / 10 else -w / 10
-                    }) togetherWith (fadeOut(tween(170)) + slideOutHorizontally(tween(190)) { w ->
-                        if (forward) -w / 14 else w / 14
+                    (fadeIn(tween(200)) + slideInHorizontally(slideSpec) { w ->
+                        if (forward) w / 12 else -w / 12
+                    }) togetherWith (fadeOut(tween(150)) + slideOutHorizontally(tween(160)) { w ->
+                        if (forward) -w / 16 else w / 16
                     })
                 },
                 modifier = Modifier.fillMaxSize(),
@@ -232,11 +259,14 @@ fun SakoEnergyApp(viewModel: BatteryViewModel = viewModel()) {
                     AppTab.SETTINGS -> SettingsScreen(
                         connectionState = connectionState,
                         hasBleHardware = viewModel.bleManager.hasBleHardware,
-                        hasBlePermissions = viewModel.bleManager.hasBlePermissions(),
-                        isBluetoothEnabled = viewModel.bleManager.isBluetoothEnabled,
+                        hasBlePermissions = hasBlePermissionsNow,
+                        isBluetoothEnabled = isBluetoothEnabledNow,
+                        isLocationEnabled = isLocationEnabledNow,
                         scannedDevices = scannedDevices,
+                        bondedDevices = bondedDevices,
                         savedBatteries = savedBatteries,
                         preferences = preferences,
+                        widgetCustomization = widgetCustomization,
                         consoleLogs = consoleLogs,
                         onStartScan = viewModel::startBleScan,
                         onStopScan = viewModel::stopBleScan,
@@ -247,6 +277,7 @@ fun SakoEnergyApp(viewModel: BatteryViewModel = viewModel()) {
                         onSetUseFahrenheit = viewModel::setUseFahrenheit,
                         onSetDarkTheme = viewModel::setDarkTheme,
                         onSetAutoConnect = viewModel::setAutoConnectEnabled,
+                        onUpdateWidgetCustomization = viewModel::updateWidgetCustomization,
                         onSetProtocol = viewModel::setProtocol,
                         onSetPollingInterval = viewModel::setPollingInterval,
                         onSetFilterBmsOnly = viewModel::setFilterBmsOnly,
@@ -331,7 +362,7 @@ private fun AppleFloatingTabBar(
     modifier: Modifier = Modifier
 ) {
     val haptic = LocalHapticFeedback.current
-    val dockSurface = if (darkTheme) Color(0xE61C1C1E) else Color(0xEBFFFFFF)
+    val dockSurface = if (darkTheme) Color(0xF01C1C1E) else Color(0xEBFFFFFF)
     val dockBorder = if (darkTheme) Color(0x28FFFFFF) else Color(0x14000000)
     val pillColor = if (darkTheme) Color(0x26FFFFFF) else Color(0xFF007AFF).copy(alpha = 0.11f)
     val activeTint = MaterialTheme.colorScheme.primary
@@ -342,11 +373,14 @@ private fun AppleFloatingTabBar(
             .fillMaxWidth()
             .widthIn(max = 460.dp)
             .height(64.dp)
-            .shadow(
-                elevation = if (darkTheme) 12.dp else 10.dp,
-                shape = CircleShape,
-                ambientColor = Color.Black.copy(alpha = if (darkTheme) 0.45f else 0.10f),
-                spotColor = Color.Black.copy(alpha = if (darkTheme) 0.45f else 0.10f)
+            .then(
+                if (darkTheme) Modifier
+                else Modifier.shadow(
+                    elevation = 10.dp,
+                    shape = CircleShape,
+                    ambientColor = Color.Black.copy(alpha = 0.10f),
+                    spotColor = Color.Black.copy(alpha = 0.10f)
+                )
             ),
         shape = CircleShape,
         color = dockSurface,
@@ -360,14 +394,16 @@ private fun AppleFloatingTabBar(
             val itemWidth = maxWidth / Destinations.size
             val indicatorOffset by animateDpAsState(
                 targetValue = itemWidth * selectedTab.ordinal,
-                animationSpec = spring(dampingRatio = 0.78f, stiffness = Spring.StiffnessMediumLow),
+                animationSpec = spring(dampingRatio = 0.80f, stiffness = Spring.StiffnessMediumLow),
                 label = "ios_dock_indicator"
             )
 
-            // Smooth spring-sliding liquid pill behind the active tab
+            // Smooth spring-sliding liquid pill rendered on GPU thread without re-layout
             Box(
                 modifier = Modifier
-                    .offset(x = indicatorOffset)
+                    .graphicsLayer {
+                        translationX = indicatorOffset.toPx()
+                    }
                     .width(itemWidth)
                     .fillMaxHeight()
                     .clip(CircleShape)

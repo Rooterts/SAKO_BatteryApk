@@ -51,11 +51,22 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
 import com.example.model.BatteryFlowState
+import com.example.ui.theme.LocalDarkTheme
 import com.example.ui.theme.TelemetryMonoStyle
 
+private val DarkCardHairline = Color(0x1EFFFFFF)
+private val LightCardShadow = Color(0x0D000000)
+private val CardShape = RoundedCornerShape(22.dp)
+private val QuickTileShape = RoundedCornerShape(20.dp)
+
 /**
- * Authentic Apple iOS Inset Grouped Squircle Card with whisper-soft elevation.
+ * Authentic Apple iOS Inset Grouped Squircle Card:
+ * - Whisper-soft shadow on light backgrounds
+ * - Zero-overdraw hairline border on OLED dark backgrounds for 120Hz fluidity
  */
 @Composable
 fun TeslaCard(
@@ -64,17 +75,26 @@ fun TeslaCard(
     borderColor: Color = Color.Transparent,
     content: @Composable () -> Unit
 ) {
-    val shape = RoundedCornerShape(22.dp)
+    val isDark = LocalDarkTheme.current
+    val resolvedBorder = when {
+        borderColor != Color.Transparent -> BorderStroke(0.75.dp, borderColor)
+        isDark -> BorderStroke(0.6.dp, DarkCardHairline)
+        else -> null
+    }
     Surface(
-        modifier = modifier.shadow(
-            elevation = 2.dp,
-            shape = shape,
-            ambientColor = Color.Black.copy(alpha = 0.05f),
-            spotColor = Color.Black.copy(alpha = 0.05f)
-        ),
-        shape = shape,
+        modifier = if (isDark) {
+            modifier
+        } else {
+            modifier.shadow(
+                elevation = 2.dp,
+                shape = CardShape,
+                ambientColor = LightCardShadow,
+                spotColor = LightCardShadow
+            )
+        },
+        shape = CardShape,
         color = containerColor,
-        border = if (borderColor != Color.Transparent) BorderStroke(0.75.dp, borderColor) else null,
+        border = resolvedBorder,
         content = content
     )
 }
@@ -84,18 +104,18 @@ fun StatusPill(
     label: String,
     accentColor: Color,
     isPulsing: Boolean = false,
-    pulseAlpha: Float = 1f,
+    pulseAlphaProvider: (() -> Float)? = null,
     modifier: Modifier = Modifier
 ) {
     val animatedAccent by animateColorAsState(
         targetValue = accentColor,
-        animationSpec = tween(420, easing = FastOutSlowInEasing),
+        animationSpec = tween(360, easing = FastOutSlowInEasing),
         label = "pill_accent"
     )
     Surface(
         modifier = modifier,
         shape = CircleShape,
-        color = animatedAccent.copy(alpha = 0.13f)
+        color = animatedAccent.copy(alpha = 0.14f)
     ) {
         Row(
             modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
@@ -105,8 +125,11 @@ fun StatusPill(
             Box(
                 modifier = Modifier
                     .size(6.dp)
+                    .graphicsLayer {
+                        alpha = if (isPulsing && pulseAlphaProvider != null) pulseAlphaProvider() else 1f
+                    }
                     .clip(CircleShape)
-                    .background(animatedAccent.copy(alpha = if (isPulsing) pulseAlpha else 1f))
+                    .background(animatedAccent)
             )
             Text(
                 text = label,
@@ -130,29 +153,35 @@ fun TeslaQuickAction(
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val isDark = LocalDarkTheme.current
     val interactionSource = remember { MutableInteractionSource() }
     val pressed by interactionSource.collectIsPressedAsState()
     val scale by animateFloatAsState(
         targetValue = if (pressed) 0.94f else 1f,
-        animationSpec = spring(dampingRatio = 0.58f, stiffness = Spring.StiffnessMediumLow),
+        animationSpec = spring(dampingRatio = 0.6f, stiffness = Spring.StiffnessMediumLow),
         label = "qa_scale"
     )
     val tileBg by animateColorAsState(
-        targetValue = if (active) accentColor.copy(alpha = 0.11f) else MaterialTheme.colorScheme.surface,
-        animationSpec = tween(260),
+        targetValue = if (active) accentColor.copy(alpha = if (isDark) 0.16f else 0.11f)
+        else MaterialTheme.colorScheme.surface,
+        animationSpec = tween(240),
         label = "qa_tile_bg"
     )
     val badgeBg by animateColorAsState(
         targetValue = if (active) accentColor else MaterialTheme.colorScheme.surfaceContainerHigh,
-        animationSpec = tween(260),
+        animationSpec = tween(240),
         label = "qa_badge_bg"
     )
     val iconColor by animateColorAsState(
         targetValue = if (active) Color.White else MaterialTheme.colorScheme.onSurfaceVariant,
-        animationSpec = tween(260),
+        animationSpec = tween(240),
         label = "qa_icon_col"
     )
-    val shape = RoundedCornerShape(20.dp)
+    val tileBorder = when {
+        active -> BorderStroke(0.75.dp, accentColor.copy(alpha = if (isDark) 0.36f else 0.28f))
+        isDark -> BorderStroke(0.6.dp, DarkCardHairline)
+        else -> null
+    }
 
     Surface(
         modifier = modifier
@@ -161,21 +190,24 @@ fun TeslaQuickAction(
                 scaleX = scale
                 scaleY = scale
             }
-            .shadow(
-                elevation = if (active) 0.dp else 1.5.dp,
-                shape = shape,
-                ambientColor = Color.Black.copy(alpha = 0.04f),
-                spotColor = Color.Black.copy(alpha = 0.04f)
+            .then(
+                if (isDark || active) Modifier
+                else Modifier.shadow(
+                    elevation = 1.5.dp,
+                    shape = QuickTileShape,
+                    ambientColor = LightCardShadow,
+                    spotColor = LightCardShadow
+                )
             )
-            .clip(shape)
+            .clip(QuickTileShape)
             .clickable(
                 interactionSource = interactionSource,
                 indication = null,
                 onClick = onClick
             ),
-        shape = shape,
+        shape = QuickTileShape,
         color = tileBg,
-        border = if (active) BorderStroke(0.75.dp, accentColor.copy(alpha = 0.28f)) else null
+        border = tileBorder
     ) {
         Row(
             modifier = Modifier
@@ -219,7 +251,7 @@ fun TeslaQuickAction(
 }
 
 /**
- * Plush Apple Battery Widget horizontal rounded pill bar with continuous specular sheen.
+ * Plush Apple Battery Widget horizontal rounded pill bar with draw-phase-only specular sheen.
  */
 @Composable
 fun TeslaBatteryProgressBar(
@@ -235,22 +267,25 @@ fun TeslaBatteryProgressBar(
     )
     val animatedColor by animateColorAsState(
         targetValue = accentColor,
-        animationSpec = tween(480, easing = FastOutSlowInEasing),
+        animationSpec = tween(420, easing = FastOutSlowInEasing),
         label = "apple_bar_color"
     )
 
-    var shimmerPhase by remember { mutableFloatStateOf(0f) }
-    LaunchedEffect(flowState) {
+    val shimmerPhase = remember { mutableFloatStateOf(0f) }
+    val lifecycleOwner = LocalLifecycleOwner.current
+    LaunchedEffect(flowState, lifecycleOwner) {
         if (flowState == BatteryFlowState.STANDBY) return@LaunchedEffect
-        var lastNs = 0L
-        while (true) {
-            withFrameNanos { nowNs ->
-                if (lastNs != 0L) {
-                    val dt = ((nowNs - lastNs) / 1_000_000_000f).coerceAtMost(0.05f)
-                    val dir = if (flowState == BatteryFlowState.CHARGING) 1f else -1f
-                    shimmerPhase = (shimmerPhase + dt * 0.50f * dir + 1f) % 1f
+        lifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            var lastNs = 0L
+            while (true) {
+                withFrameNanos { nowNs ->
+                    if (lastNs != 0L) {
+                        val dt = ((nowNs - lastNs) / 1_000_000_000f).coerceAtMost(0.05f)
+                        val dir = if (flowState == BatteryFlowState.CHARGING) 1f else -1f
+                        shimmerPhase.floatValue = (shimmerPhase.floatValue + dt * 0.48f * dir + 1f) % 1f
+                    }
+                    lastNs = nowNs
                 }
-                lastNs = nowNs
             }
         }
     }
@@ -278,7 +313,8 @@ fun TeslaBatteryProgressBar(
                     colors = listOf(
                         animatedColor.copy(alpha = 0.85f),
                         animatedColor
-                    )
+                    ),
+                    endX = fillWidth
                 ),
                 topLeft = Offset.Zero,
                 size = Size(fillWidth, h),
@@ -287,7 +323,7 @@ fun TeslaBatteryProgressBar(
 
             if (flowState != BatteryFlowState.STANDBY) {
                 val bandW = (fillWidth * 0.35f).coerceAtLeast(32.dp.toPx())
-                val startX = -bandW + (fillWidth + bandW * 2f) * shimmerPhase
+                val startX = -bandW + (fillWidth + bandW * 2f) * shimmerPhase.floatValue
                 val clippedStart = startX.coerceAtLeast(0f)
                 val clippedEnd = (startX + bandW).coerceAtMost(fillWidth)
                 if (clippedEnd > clippedStart) {
@@ -295,7 +331,7 @@ fun TeslaBatteryProgressBar(
                         brush = Brush.horizontalGradient(
                             colors = listOf(
                                 Color.Transparent,
-                                Color.White.copy(alpha = 0.38f),
+                                Color.White.copy(alpha = 0.34f),
                                 Color.Transparent
                             ),
                             startX = startX,

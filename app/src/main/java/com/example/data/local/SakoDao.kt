@@ -23,8 +23,23 @@ interface SakoDao {
     @Query("DELETE FROM telemetry_samples")
     suspend fun clearAllSamples()
 
+    @Query("DELETE FROM telemetry_samples WHERE isSimulated = 1")
+    suspend fun clearSimulatedSamples()
+
+    @Query("SELECT * FROM telemetry_samples WHERE isSimulated = 0 ORDER BY timestampMs DESC LIMIT 1")
+    suspend fun getLatestRealSample(): TelemetrySampleEntity?
+
+    @Query(
+        "DELETE FROM telemetry_samples WHERE id NOT IN " +
+            "(SELECT id FROM telemetry_samples ORDER BY timestampMs DESC LIMIT :maxRows)"
+    )
+    suspend fun keepLatestSamples(maxRows: Int)
+
     @Query("SELECT * FROM saved_batteries ORDER BY lastConnectedMs DESC")
     fun observeSavedBatteries(): Flow<List<SavedBatteryEntity>>
+
+    @Query("SELECT COUNT(*) FROM saved_batteries")
+    suspend fun getSavedBatteryCount(): Int
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsertSavedBattery(battery: SavedBatteryEntity)

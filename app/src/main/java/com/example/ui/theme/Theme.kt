@@ -6,7 +6,11 @@ import androidx.compose.material3.Shapes
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.unit.dp
+
+val LocalDarkTheme = staticCompositionLocalOf { false }
 
 private val AppleLightColorScheme = lightColorScheme(
     primary = AppleBlueLight,
@@ -83,10 +87,12 @@ fun SakoEnergyTheme(
     content: @Composable () -> Unit
 ) {
     val scheme = if (darkTheme) AppleDarkColorScheme else AppleLightColorScheme
-    MaterialTheme(
-        colorScheme = scheme,
-        typography = SakoTypography,
-        shapes = SakoShapes,
-        content = content
-    )
+    CompositionLocalProvider(LocalDarkTheme provides darkTheme) {
+        MaterialTheme(
+            colorScheme = scheme,
+            typography = SakoTypography,
+            shapes = SakoShapes,
+            content = content
+        )
+    }
 }
