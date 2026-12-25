@@ -14,7 +14,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.BatteryChargingFull
@@ -44,6 +44,8 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
@@ -117,12 +119,19 @@ fun EnergyFlowCard(
                 Text(
                     text = stringResource(R.string.label_energy_flow),
                     style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
-                    color = MaterialTheme.colorScheme.onSurface
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier
+                        .weight(1f)
+                        .padding(end = 8.dp)
                 )
                 Text(
                     text = "${"%.2f".format(telemetry.packVoltage)} V · ${"%.1f".format(telemetry.currentAmps)} A",
                     style = TelemetryMonoStyle.copy(fontSize = 12.sp),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    softWrap = false
                 )
             }
 
@@ -131,7 +140,7 @@ fun EnergyFlowCard(
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(178.dp)
+                    .height(194.dp)
             ) {
                 Box(
                     modifier = Modifier
@@ -141,8 +150,8 @@ fun EnergyFlowCard(
                             val h = size.height
 
                             val solarPos = Offset(w * 0.50f, 34.dp.toPx())
-                            val batPos = Offset(w * 0.19f, h - 50.dp.toPx())
-                            val loadPos = Offset(w * 0.81f, h - 50.dp.toPx())
+                            val batPos = Offset(w * 0.19f, h - 62.dp.toPx())
+                            val loadPos = Offset(w * 0.81f, h - 62.dp.toPx())
 
                             val solarToBat = Path().apply {
                                 moveTo(solarPos.x - 24.dp.toPx(), solarPos.y + 20.dp.toPx())
@@ -264,7 +273,7 @@ private fun AppleFlowNode(
     modifier: Modifier = Modifier
 ) {
     Column(
-        modifier = modifier.width(96.dp),
+        modifier = modifier.widthIn(min = 84.dp, max = 112.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Box(
@@ -286,13 +295,18 @@ private fun AppleFlowNode(
             text = value,
             style = TelemetryMonoStyle.copy(fontSize = 14.sp, fontWeight = FontWeight.SemiBold),
             color = MaterialTheme.colorScheme.onSurface,
-            maxLines = 1
+            maxLines = 1,
+            softWrap = false,
+            overflow = TextOverflow.Ellipsis,
+            textAlign = TextAlign.Center
         )
         Text(
             text = label,
             style = MaterialTheme.typography.labelMedium.copy(fontSize = 10.sp),
             color = MaterialTheme.colorScheme.onSurfaceVariant,
-            maxLines = 1
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+            textAlign = TextAlign.Center
         )
     }
 }

@@ -33,6 +33,8 @@ import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.R
@@ -116,7 +118,13 @@ fun InteractiveTelemetryChart(
                 },
                 style = if (scrubIndex != null) TelemetryMonoStyle.copy(fontSize = 12.sp)
                 else MaterialTheme.typography.labelMedium,
-                color = if (scrubIndex != null) accentColor else MaterialTheme.colorScheme.onSurfaceVariant
+                color = if (scrubIndex != null) accentColor else MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.End,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier
+                    .weight(1f)
+                    .padding(start = 12.dp)
             )
         }
 
@@ -246,22 +254,33 @@ fun InteractiveTelemetryChart(
         Spacer(modifier = Modifier.height(6.dp))
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
                 text = Formatters.formatShortTime(points.first().timestampMs),
                 style = TelemetryMonoStyle.copy(fontSize = 10.sp),
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                softWrap = false
             )
             Text(
                 text = "${"%.1f".format(minVal)} – ${"%.1f".format(maxVal)} $unit",
                 style = TelemetryMonoStyle.copy(fontSize = 10.sp),
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier
+                    .weight(1f)
+                    .padding(horizontal = 6.dp)
             )
             Text(
                 text = Formatters.formatShortTime(points.last().timestampMs),
                 style = TelemetryMonoStyle.copy(fontSize = 10.sp),
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                softWrap = false
             )
         }
     }

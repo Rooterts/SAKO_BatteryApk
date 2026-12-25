@@ -158,4 +158,7 @@
     <string name="ble_location_hint_emui">En teléfonos Huawei/EMUI o Honor, activa Ubicación (GPS) si el escáner no detecta dispositivos cercanos, o elige la batería desde Emparejados.</string>
     <string name="status_reconnecting">RECONECTANDO…</string>
     <string name="label_last_reading">Última lectura</string>
+    <string name="reconnect_banner_title">Sin conexión con la batería</string>
+    <string name="reconnect_banner_subtitle">Reintenta con tu batería guardada o revisa Bluetooth</string>
+    <string name="action_reconnect">Reconectar</string>
 </resources>

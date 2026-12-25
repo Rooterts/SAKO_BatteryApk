@@ -14,7 +14,10 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -46,6 +49,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
@@ -70,6 +74,7 @@ import kotlin.math.sin
  * - Lifecycle-aware pause when standby or backgrounded
  * - Render-thread-only parallax scaling on scroll
  */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun TeslaBatteryHero(
     telemetry: BatteryTelemetry,
@@ -145,19 +150,27 @@ fun TeslaBatteryHero(
                 scaleY = s
             }
     ) {
-        Column(
+        BoxWithConstraints(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(20.dp)
         ) {
+            val compactHero = maxWidth < 330.dp
+            val ringSize = if (compactHero) 96.dp else 112.dp
+            val socFontSize = if (compactHero) 46.sp else 52.sp
+            val gapSize = if (compactHero) 14.dp else 18.dp
+            val iconSize = if (compactHero) 34.dp else 38.dp
+            val strokeWidth = if (compactHero) 10.dp else 12.dp
+
+            Column(modifier = Modifier.fillMaxWidth()) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(20.dp)
+                horizontalArrangement = Arrangement.spacedBy(gapSize)
             ) {
                 // Iconic Apple Watch Battery Ring (draw-phase-only animation)
                 Box(
-                    modifier = Modifier.size(116.dp),
+                    modifier = Modifier.size(ringSize),
                     contentAlignment = Alignment.Center
                 ) {
                     val trackColor = accent.copy(alpha = 0.14f)
@@ -169,7 +182,7 @@ fun TeslaBatteryHero(
                         )
                     }
                     Canvas(modifier = Modifier.fillMaxSize()) {
-                        val stroke = 12.dp.toPx()
+                        val stroke = strokeWidth.toPx()
                         val diameter = size.minDimension - stroke
                         val topLeft = Offset(stroke / 2f, stroke / 2f)
                         val arcSize = Size(diameter, diameter)
@@ -214,7 +227,7 @@ fun TeslaBatteryHero(
                         contentDescription = null,
                         tint = accent,
                         modifier = Modifier
-                            .size(40.dp)
+                            .size(iconSize)
                             .graphicsLayer {
                                 val breath = 0.5f + 0.5f * sin(pulsePhase.floatValue)
                                 val s = if (currentFlowState == BatteryFlowState.CHARGING) 1f + 0.06f * breath else 1f
@@ -251,34 +264,44 @@ fun TeslaBatteryHero(
                             Text(
                                 text = "$value",
                                 style = MaterialTheme.typography.displayLarge.copy(
-                                    fontSize = 54.sp,
+                                    fontSize = socFontSize,
                                     fontWeight = FontWeight.SemiBold,
                                     letterSpacing = (-2.0).sp
                                 ),
-                                color = MaterialTheme.colorScheme.onSurface
+                                color = MaterialTheme.colorScheme.onSurface,
+                                maxLines = 1,
+                                softWrap = false
                             )
                         }
                         Text(
                             text = "%",
                             style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.Medium),
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            softWrap = false,
                             modifier = Modifier.padding(bottom = 8.dp, start = 2.dp)
                         )
                     }
-                    Row(verticalAlignment = Alignment.CenterVertically) {
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalArrangement = Arrangement.spacedBy(2.dp)
+                    ) {
                         Text(
                             text = Formatters.formatSignedPower(animatedPower),
                             style = TelemetryMonoStyle.copy(
                                 fontSize = 15.sp,
                                 fontWeight = FontWeight.SemiBold
                             ),
-                            color = accent
+                            color = accent,
+                            maxLines = 1,
+                            softWrap = false
                         )
-                        Spacer(modifier = Modifier.width(6.dp))
                         Text(
                             text = "· ${"%.1f".format(telemetry.energyRemainingKwh)} kWh",
                             style = TelemetryMonoStyle.copy(fontSize = 13.sp),
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            softWrap = false
                         )
                     }
                 }
@@ -302,13 +325,21 @@ fun TeslaBatteryHero(
                 Text(
                     text = etaText,
                     style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier
+                        .weight(1f)
+                        .padding(end = 8.dp)
                 )
                 Text(
                     text = "${"%.1f".format(telemetry.remainingCapacityAh)} / ${telemetry.nominalCapacityAh.toInt()} Ah",
                     style = TelemetryMonoStyle.copy(fontSize = 12.sp),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    softWrap = false
                 )
+            }
             }
         }
     }

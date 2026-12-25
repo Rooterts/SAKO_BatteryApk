@@ -13,6 +13,8 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -62,6 +64,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import android.widget.Toast
@@ -82,6 +85,7 @@ import com.example.ui.theme.ElectricEmerald
 import com.example.ui.theme.TelemetryMonoStyle
 import com.example.ui.util.Formatters
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun SettingsScreen(
     connectionState: ConnectionState,
@@ -185,6 +189,9 @@ fun SettingsScreen(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Row(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .padding(end = 8.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
@@ -198,7 +205,9 @@ fun SettingsScreen(
                                 Text(
                                     text = stringResource(R.string.section_ble_scanner).uppercase(),
                                     style = MaterialTheme.typography.labelMedium,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis
                                 )
                             }
                             if (connectionState == ConnectionState.SCANNING) {
@@ -245,10 +254,10 @@ fun SettingsScreen(
                                 )
                                 Spacer(modifier = Modifier.height(8.dp))
                             }
-                            Row(
+                            FlowRow(
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.spacedBy(10.dp),
-                                verticalAlignment = Alignment.CenterVertically
+                                verticalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
                                 Button(
                                     onClick = {
@@ -262,14 +271,14 @@ fun SettingsScreen(
                                         contentColor = if (connectionState == ConnectionState.SCANNING)
                                             MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.background
                                     ),
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .testTag("ble_scan_button")
+                                    modifier = Modifier.testTag("ble_scan_button")
                                 ) {
                                     Text(
                                         text = if (connectionState == ConnectionState.SCANNING)
                                             stringResource(R.string.action_stop_scan)
-                                        else stringResource(R.string.action_start_scan)
+                                        else stringResource(R.string.action_start_scan),
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
                                     )
                                 }
 
@@ -279,7 +288,11 @@ fun SettingsScreen(
                                         shape = CircleShape,
                                         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
                                     ) {
-                                        Text(stringResource(R.string.action_disconnect))
+                                        Text(
+                                            text = stringResource(R.string.action_disconnect),
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
                                     }
                                 }
                             }
@@ -293,7 +306,12 @@ fun SettingsScreen(
                                 Text(
                                     text = stringResource(R.string.label_filter_bms),
                                     style = MaterialTheme.typography.bodyMedium,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .padding(end = 12.dp)
                                 )
                                 Switch(
                                     checked = preferences.filterBmsOnly,
@@ -382,16 +400,24 @@ fun SettingsScreen(
                                         verticalAlignment = Alignment.CenterVertically,
                                         horizontalArrangement = Arrangement.SpaceBetween
                                     ) {
-                                        Column(modifier = Modifier.weight(1f)) {
+                                        Column(
+                                            modifier = Modifier
+                                                .weight(1f)
+                                                .padding(end = 4.dp)
+                                        ) {
                                             Text(
                                                 text = bat.name,
                                                 style = MaterialTheme.typography.titleMedium,
-                                                color = MaterialTheme.colorScheme.onSurface
+                                                color = MaterialTheme.colorScheme.onSurface,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis
                                             )
                                             Text(
                                                 text = "${bat.address} · ${bat.protocolName}",
                                                 style = TelemetryMonoStyle.copy(fontSize = 10.sp),
-                                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                maxLines = 2,
+                                                overflow = TextOverflow.Ellipsis
                                             )
                                         }
                                         IconButton(onClick = { onDeleteSavedBattery(bat.address) }) {
@@ -442,13 +468,19 @@ fun SettingsScreen(
                                             text = protocol.displayName,
                                             style = MaterialTheme.typography.labelLarge,
                                             color = if (selected) MaterialTheme.colorScheme.background
-                                            else MaterialTheme.colorScheme.onSurface
+                                            else MaterialTheme.colorScheme.onSurface,
+                                            maxLines = 1,
+                                            softWrap = false,
+                                            overflow = TextOverflow.Ellipsis
                                         )
                                         Text(
                                             text = protocol.subtitle,
                                             style = MaterialTheme.typography.labelMedium.copy(fontSize = 10.sp),
                                             color = if (selected) MaterialTheme.colorScheme.background.copy(alpha = 0.7f)
-                                            else MaterialTheme.colorScheme.onSurfaceVariant
+                                            else MaterialTheme.colorScheme.onSurfaceVariant,
+                                            maxLines = 1,
+                                            softWrap = false,
+                                            overflow = TextOverflow.Ellipsis
                                         )
                                     }
                                 }
@@ -525,7 +557,10 @@ fun SettingsScreen(
                                                 text = label,
                                                 style = TelemetryMonoStyle.copy(fontSize = 12.sp),
                                                 color = if (selected) MaterialTheme.colorScheme.background
-                                                else MaterialTheme.colorScheme.onSurfaceVariant
+                                                else MaterialTheme.colorScheme.onSurfaceVariant,
+                                                maxLines = 1,
+                                                softWrap = false,
+                                                overflow = TextOverflow.Ellipsis
                                             )
                                         }
                                     }
@@ -572,6 +607,9 @@ fun SettingsScreen(
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
                             Row(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .padding(end = 8.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
@@ -584,7 +622,9 @@ fun SettingsScreen(
                                 Text(
                                     text = stringResource(R.string.section_console).uppercase(),
                                     style = MaterialTheme.typography.labelMedium,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
                                 )
                             }
                             Icon(
@@ -630,12 +670,15 @@ fun SettingsScreen(
                                             Text(
                                                 text = "${Formatters.formatTime(entry.timestampMs)} ${entry.direction}",
                                                 style = TelemetryMonoStyle.copy(fontSize = 10.sp),
-                                                color = dirColor
+                                                color = dirColor,
+                                                maxLines = 1,
+                                                softWrap = false
                                             )
                                             Text(
                                                 text = entry.payload,
                                                 style = TelemetryMonoStyle.copy(fontSize = 10.sp),
-                                                color = MaterialTheme.colorScheme.onSurface
+                                                color = MaterialTheme.colorScheme.onSurface,
+                                                modifier = Modifier.weight(1f)
                                             )
                                         }
                                     }
@@ -651,6 +694,7 @@ fun SettingsScreen(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun BleDeviceRow(
     device: ScannedBleDevice,
@@ -678,14 +722,17 @@ private fun BleDeviceRow(
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
             Column(modifier = Modifier.weight(1f)) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                    itemVerticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
                         text = device.name,
                         style = MaterialTheme.typography.titleMedium,
-                        color = MaterialTheme.colorScheme.onSurface
+                        color = MaterialTheme.colorScheme.onSurface,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
                     if (device.isLikelyBms) {
                         Box(
@@ -697,7 +744,9 @@ private fun BleDeviceRow(
                             Text(
                                 text = "BMS",
                                 style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp),
-                                color = ElectricEmerald
+                                color = ElectricEmerald,
+                                maxLines = 1,
+                                softWrap = false
                             )
                         }
                     }
@@ -711,7 +760,9 @@ private fun BleDeviceRow(
                             Text(
                                 text = device.source,
                                 style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp),
-                                color = ElectricCyan
+                                color = ElectricCyan,
+                                maxLines = 1,
+                                softWrap = false
                             )
                         }
                     }
@@ -719,7 +770,9 @@ private fun BleDeviceRow(
                 Text(
                     text = device.address,
                     style = TelemetryMonoStyle.copy(fontSize = 11.sp),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
                 )
             }
             Spacer(modifier = Modifier.width(8.dp))
@@ -737,7 +790,9 @@ private fun BleDeviceRow(
                     Text(
                         text = "${device.rssi} dBm",
                         style = TelemetryMonoStyle.copy(fontSize = 11.sp),
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        softWrap = false
                     )
                 }
             }
@@ -793,17 +848,25 @@ private fun ThresholdSlider(
     Column {
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
                 text = label,
                 style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier
+                    .weight(1f)
+                    .padding(end = 8.dp)
             )
             Text(
                 text = valueLabel,
                 style = TelemetryMonoStyle.copy(fontSize = 13.sp),
-                color = MaterialTheme.colorScheme.onSurface
+                color = MaterialTheme.colorScheme.onSurface,
+                maxLines = 1,
+                softWrap = false
             )
         }
         Slider(

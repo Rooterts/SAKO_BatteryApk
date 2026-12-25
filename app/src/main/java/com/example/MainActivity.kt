@@ -76,11 +76,14 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -236,7 +239,8 @@ fun SakoEnergyApp(viewModel: BatteryViewModel = viewModel()) {
                         onToggleDarkTheme = viewModel::setDarkTheme,
                         onOpenCells = { viewModel.selectTab(AppTab.CELLS) },
                         onOpenBleSettings = { viewModel.selectTab(AppTab.SETTINGS) },
-                        onDisconnectBle = viewModel::disconnectBle
+                        onDisconnectBle = viewModel::disconnectBle,
+                        onReconnect = viewModel::refreshOnResume
                     )
                     AppTab.CELLS -> CellsScreen(
                         telemetry = telemetry,
@@ -298,7 +302,7 @@ fun SakoEnergyApp(viewModel: BatteryViewModel = viewModel()) {
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
                     .navigationBarsPadding()
-                    .padding(horizontal = 20.dp, vertical = 10.dp)
+                    .padding(horizontal = 16.dp, vertical = 10.dp)
             )
         }
     }
@@ -362,6 +366,8 @@ private fun AppleFloatingTabBar(
     modifier: Modifier = Modifier
 ) {
     val haptic = LocalHapticFeedback.current
+    val fontScale = LocalDensity.current.fontScale
+    val dockHeight = (64f + (fontScale - 1f).coerceIn(0f, 0.6f) * 22f).dp
     val dockSurface = if (darkTheme) Color(0xF01C1C1E) else Color(0xEBFFFFFF)
     val dockBorder = if (darkTheme) Color(0x28FFFFFF) else Color(0x14000000)
     val pillColor = if (darkTheme) Color(0x26FFFFFF) else Color(0xFF007AFF).copy(alpha = 0.11f)
@@ -372,7 +378,7 @@ private fun AppleFloatingTabBar(
         modifier = modifier
             .fillMaxWidth()
             .widthIn(max = 460.dp)
-            .height(64.dp)
+            .height(dockHeight)
             .then(
                 if (darkTheme) Modifier
                 else Modifier.shadow(
@@ -450,9 +456,14 @@ private fun AppleFloatingTabBar(
                         Text(
                             text = stringResource(dest.labelRes),
                             style = MaterialTheme.typography.labelSmall.copy(
+                                fontSize = 10.5.sp,
                                 fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium
                             ),
-                            color = tint
+                            color = tint,
+                            maxLines = 1,
+                            softWrap = false,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.padding(horizontal = 2.dp)
                         )
                     }
                 }

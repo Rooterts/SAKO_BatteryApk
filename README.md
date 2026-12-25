@@ -21,7 +21,8 @@ Ambas versiones compiladas se encuentran en la carpeta `releases/`:
 - **Widgets redimensionables y apilables** (MagicOS / Honor Magic 6 Pro, One UI y Android 12+):
   - **Mini (2×1)**, **Compacta (2×2)**, **Barra (4×1)** y **Panel (4×2)** con diseño responsivo (`SizeF`) para redimensionar y apilar junto con otras tarjetas del sistema.
   - Personalización en vivo desde **Ajustes**: estilo de tarjeta (Auto / Claro / Oscuro / Cristal), bordes y datos visibles.
-- **Rendimiento fluido**: Animaciones movidas a fase de dibujo (`Canvas`/`graphicsLayer`), pausadas en segundo plano, y tema oscuro OLED sin sombras pesadas.
+- **Rendimiento fluido e interfaz adaptable**: Animaciones en fase de dibujo (`Canvas`/`graphicsLayer`), pausadas en segundo plano, tema oscuro OLED sin sombras pesadas y encapsulación responsiva de texto (`FlowRow`, `BoxWithConstraints` y elipsis) para pantallas compactas o escalado de fuente en **Huawei Nova 13i / EMUI**.
+- **Banner rápido de reconexión**: Cuando se pierde la conexión con una batería real guardada, la pantalla principal ofrece un acceso directo de **Reconectar** adaptable al ancho de pantalla y tamaño de fuente.
 - **Modo Simulación interactivo**: Disponible manualmente para probar la interfaz con un paquete 16S LiFePO4 (51.2 V · 100 Ah) si no hay batería física registrada.
 
 ## Requisitos y compilación local

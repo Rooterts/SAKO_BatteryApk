@@ -36,6 +36,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.R
@@ -85,16 +86,24 @@ fun CellsScreen(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Column {
+                    Column(
+                        modifier = Modifier
+                            .weight(1f)
+                            .padding(end = 10.dp)
+                    ) {
                         Text(
                             text = stringResource(R.string.cells_title),
                             style = MaterialTheme.typography.headlineMedium,
-                            color = MaterialTheme.colorScheme.onBackground
+                            color = MaterialTheme.colorScheme.onBackground,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis
                         )
                         Text(
                             text = "${telemetry.cellCount}S LiFePO4 · ${telemetry.firmwareVersion}",
                             style = TelemetryMonoStyle.copy(fontSize = 11.sp),
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
                     }
                     StatusPill(label = deltaLabel.uppercase(), accentColor = deltaColor)
@@ -143,13 +152,20 @@ fun CellsScreen(
                             Text(
                                 text = stringResource(R.string.cells_equalizer_title).uppercase(),
                                 style = MaterialTheme.typography.labelMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .padding(end = 8.dp)
                             )
                             if (telemetry.balancingCells.isNotEmpty()) {
                                 Text(
                                     text = "${telemetry.balancingCells.size} BAL",
                                     style = MaterialTheme.typography.labelSmall,
-                                    color = AmberEnergy
+                                    color = AmberEnergy,
+                                    maxLines = 1,
+                                    softWrap = false
                                 )
                             }
                         }
@@ -241,12 +257,19 @@ fun CellsScreen(
                                 Text(
                                     text = probe.label,
                                     style = MaterialTheme.typography.bodyMedium,
-                                    color = MaterialTheme.colorScheme.onSurface
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .padding(end = 8.dp)
                                 )
                                 Text(
                                     text = Formatters.formatTemp(probe.celsius, preferences.useFahrenheit),
                                     style = TelemetryMonoStyle.copy(fontSize = 14.sp),
-                                    color = tempColor
+                                    color = tempColor,
+                                    maxLines = 1,
+                                    softWrap = false
                                 )
                             }
                             Spacer(modifier = Modifier.height(6.dp))
@@ -312,7 +335,12 @@ fun CellsScreen(
                                                 Text(
                                                     text = label,
                                                     style = MaterialTheme.typography.bodyMedium,
-                                                    color = MaterialTheme.colorScheme.onSurface
+                                                    color = MaterialTheme.colorScheme.onSurface,
+                                                    maxLines = 2,
+                                                    overflow = TextOverflow.Ellipsis,
+                                                    modifier = Modifier
+                                                        .weight(1f)
+                                                        .padding(end = 6.dp)
                                                 )
                                                 Icon(
                                                     imageVector = if (active) Icons.Rounded.Warning
@@ -375,18 +403,25 @@ private fun CellStatChip(
             Text(
                 text = label.uppercase(),
                 style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
             )
             Spacer(modifier = Modifier.height(6.dp))
             Text(
                 text = value,
-                style = TelemetryMonoStyle.copy(fontSize = 20.sp),
-                color = accent
+                style = TelemetryMonoStyle.copy(fontSize = 19.sp),
+                color = accent,
+                maxLines = 1,
+                softWrap = false,
+                overflow = TextOverflow.Ellipsis
             )
             Text(
                 text = unit,
                 style = TelemetryMonoStyle.copy(fontSize = 10.sp),
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
             )
         }
     }
@@ -419,13 +454,18 @@ private fun CellMatrixTile(
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
             Row(
+                modifier = Modifier
+                    .weight(1f)
+                    .padding(end = 6.dp),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
             ) {
                 Text(
                     text = "C${index.toString().padStart(2, '0')}",
                     style = TelemetryMonoStyle.copy(fontSize = 11.sp),
-                    color = accent
+                    color = accent,
+                    maxLines = 1,
+                    softWrap = false
                 )
                 if (isBalancing) {
                     Surface(
@@ -436,6 +476,8 @@ private fun CellMatrixTile(
                             text = stringResource(R.string.cells_balancing_badge),
                             style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp),
                             color = AmberEnergy,
+                            maxLines = 1,
+                            softWrap = false,
                             modifier = Modifier.padding(horizontal = 5.dp, vertical = 2.dp)
                         )
                     }
@@ -445,12 +487,16 @@ private fun CellMatrixTile(
                 Text(
                     text = "${"%.3f".format(mv / 1000f)} V",
                     style = TelemetryMonoStyle.copy(fontSize = 13.sp),
-                    color = MaterialTheme.colorScheme.onSurface
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 1,
+                    softWrap = false
                 )
                 Text(
                     text = "${if (diffMv >= 0) "+" else ""}$diffMv mV",
                     style = TelemetryMonoStyle.copy(fontSize = 10.sp),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    softWrap = false
                 )
             }
         }
@@ -467,12 +513,20 @@ private fun HealthRow(label: String, value: String) {
         Text(
             text = label,
             style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier
+                .weight(1f)
+                .padding(end = 10.dp)
         )
         Text(
             text = value,
             style = TelemetryMonoStyle.copy(fontSize = 13.sp),
-            color = MaterialTheme.colorScheme.onSurface
+            color = MaterialTheme.colorScheme.onSurface,
+            maxLines = 1,
+            softWrap = false,
+            overflow = TextOverflow.Ellipsis
         )
     }
 }

@@ -5,18 +5,21 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -47,6 +50,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.R
@@ -58,6 +62,7 @@ import com.example.ui.theme.TelemetryMonoStyle
 import com.example.widget.SakoWidgetKind
 import com.example.widget.SakoWidgetUpdater
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun WidgetStudioCard(
     autoConnectEnabled: Boolean,
@@ -89,7 +94,10 @@ fun WidgetStudioCard(
                 Text(
                     text = stringResource(R.string.section_widgets).uppercase(),
                     style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f)
                 )
             }
 
@@ -132,14 +140,18 @@ fun WidgetStudioCard(
             // 2×2 Grid of all 4 stackable sizes (2×1, 4×1, 2×2, 4×2)
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(IntrinsicSize.Max),
                     horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     WidgetAddTile(
                         title = stringResource(R.string.widget_mini_title),
                         desc = stringResource(R.string.widget_mini_desc),
                         tag = "add_mini_widget_button",
-                        modifier = Modifier.weight(1f),
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxHeight(),
                         onClick = {
                             if (!SakoWidgetUpdater.requestPinWidget(context, SakoWidgetKind.MINI)) {
                                 Toast.makeText(context, pinUnsupportedMsg, Toast.LENGTH_LONG).show()
@@ -150,7 +162,9 @@ fun WidgetStudioCard(
                         title = stringResource(R.string.widget_strip_title),
                         desc = stringResource(R.string.widget_strip_desc),
                         tag = "add_strip_widget_button",
-                        modifier = Modifier.weight(1f),
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxHeight(),
                         onClick = {
                             if (!SakoWidgetUpdater.requestPinWidget(context, SakoWidgetKind.STRIP)) {
                                 Toast.makeText(context, pinUnsupportedMsg, Toast.LENGTH_LONG).show()
@@ -159,14 +173,18 @@ fun WidgetStudioCard(
                     )
                 }
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(IntrinsicSize.Max),
                     horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     WidgetAddTile(
                         title = stringResource(R.string.widget_compact_title),
                         desc = stringResource(R.string.widget_compact_desc),
                         tag = "add_compact_widget_button",
-                        modifier = Modifier.weight(1f),
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxHeight(),
                         onClick = {
                             if (!SakoWidgetUpdater.requestPinWidget(context, SakoWidgetKind.COMPACT)) {
                                 Toast.makeText(context, pinUnsupportedMsg, Toast.LENGTH_LONG).show()
@@ -177,7 +195,9 @@ fun WidgetStudioCard(
                         title = stringResource(R.string.widget_wide_title),
                         desc = stringResource(R.string.widget_wide_desc),
                         tag = "add_wide_widget_button",
-                        modifier = Modifier.weight(1f),
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxHeight(),
                         onClick = {
                             if (!SakoWidgetUpdater.requestPinWidget(context, SakoWidgetKind.WIDE)) {
                                 Toast.makeText(context, pinUnsupportedMsg, Toast.LENGTH_LONG).show()
@@ -206,6 +226,9 @@ fun WidgetStudioCard(
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
                     Row(
+                        modifier = Modifier
+                            .weight(1f)
+                            .padding(end = 8.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
@@ -218,7 +241,9 @@ fun WidgetStudioCard(
                         Text(
                             text = stringResource(R.string.widget_customize_title),
                             style = MaterialTheme.typography.titleMedium,
-                            color = MaterialTheme.colorScheme.onSurface
+                            color = MaterialTheme.colorScheme.onSurface,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis
                         )
                     }
                     Icon(
@@ -236,11 +261,10 @@ fun WidgetStudioCard(
                         style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .horizontalScroll(rememberScrollState()),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    FlowRow(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         WidgetThemeMode.entries.forEach { mode ->
                             SelectableChip(
@@ -256,15 +280,15 @@ fun WidgetStudioCard(
                         style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
-                    Row(
+                    FlowRow(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         WidgetCornerStyle.entries.forEach { style ->
                             SelectableChip(
                                 label = style.label,
                                 selected = customization.cornerStyle == style,
-                                modifier = Modifier.weight(1f),
                                 onClick = { onUpdateCustomization { it.copy(cornerStyle = style) } }
                             )
                         }
@@ -275,57 +299,50 @@ fun WidgetStudioCard(
                         style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            SelectableChip(
-                                label = "Potencia",
-                                selected = customization.showPower,
-                                modifier = Modifier.weight(1f),
-                                onClick = { onUpdateCustomization { it.copy(showPower = !it.showPower) } }
-                            )
-                            SelectableChip(
-                                label = "V / A",
-                                selected = customization.showVoltageCurrent,
-                                modifier = Modifier.weight(1f),
-                                onClick = {
-                                    onUpdateCustomization { it.copy(showVoltageCurrent = !it.showVoltageCurrent) }
-                                }
-                            )
-                            SelectableChip(
-                                label = "Temp",
-                                selected = customization.showTemp,
-                                modifier = Modifier.weight(1f),
-                                onClick = { onUpdateCustomization { it.copy(showTemp = !it.showTemp) } }
-                            )
-                        }
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            SelectableChip(
-                                label = "Δ mV",
-                                selected = customization.showDelta,
-                                modifier = Modifier.weight(1f),
-                                onClick = { onUpdateCustomization { it.copy(showDelta = !it.showDelta) } }
-                            )
-                            SelectableChip(
-                                label = "ETA",
-                                selected = customization.showEta,
-                                modifier = Modifier.weight(1f),
-                                onClick = { onUpdateCustomization { it.copy(showEta = !it.showEta) } }
-                            )
-                            SelectableChip(
-                                label = "Hora",
-                                selected = customization.showUpdated,
-                                modifier = Modifier.weight(1f),
-                                onClick = { onUpdateCustomization { it.copy(showUpdated = !it.showUpdated) } }
-                            )
-                            SelectableChip(
-                                label = "Origen",
-                                selected = customization.showSourceBadge,
-                                modifier = Modifier.weight(1f),
-                                onClick = {
-                                    onUpdateCustomization { it.copy(showSourceBadge = !it.showSourceBadge) }
-                                }
-                            )
-                        }
+                    FlowRow(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        SelectableChip(
+                            label = "Potencia",
+                            selected = customization.showPower,
+                            onClick = { onUpdateCustomization { it.copy(showPower = !it.showPower) } }
+                        )
+                        SelectableChip(
+                            label = "V / A",
+                            selected = customization.showVoltageCurrent,
+                            onClick = {
+                                onUpdateCustomization { it.copy(showVoltageCurrent = !it.showVoltageCurrent) }
+                            }
+                        )
+                        SelectableChip(
+                            label = "Temp",
+                            selected = customization.showTemp,
+                            onClick = { onUpdateCustomization { it.copy(showTemp = !it.showTemp) } }
+                        )
+                        SelectableChip(
+                            label = "Δ mV",
+                            selected = customization.showDelta,
+                            onClick = { onUpdateCustomization { it.copy(showDelta = !it.showDelta) } }
+                        )
+                        SelectableChip(
+                            label = "ETA",
+                            selected = customization.showEta,
+                            onClick = { onUpdateCustomization { it.copy(showEta = !it.showEta) } }
+                        )
+                        SelectableChip(
+                            label = "Hora",
+                            selected = customization.showUpdated,
+                            onClick = { onUpdateCustomization { it.copy(showUpdated = !it.showUpdated) } }
+                        )
+                        SelectableChip(
+                            label = "Origen",
+                            selected = customization.showSourceBadge,
+                            onClick = {
+                                onUpdateCustomization { it.copy(showSourceBadge = !it.showSourceBadge) }
+                            }
+                        )
                     }
                 }
             }
@@ -392,18 +409,26 @@ private fun WidgetLivePreview(
             Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
                         text = "Vista previa",
                         style = MaterialTheme.typography.labelLarge,
-                        color = ink
+                        color = ink,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier
+                            .weight(1f)
+                            .padding(end = 6.dp)
                     )
                     if (cfg.showPower) {
                         Text(
                             text = "+1.2 kW",
                             style = TelemetryMonoStyle.copy(fontSize = 11.sp, fontWeight = FontWeight.SemiBold),
-                            color = accent
+                            color = accent,
+                            maxLines = 1,
+                            softWrap = false
                         )
                     }
                 }
@@ -433,7 +458,8 @@ private fun WidgetLivePreview(
                         text = details,
                         style = TelemetryMonoStyle.copy(fontSize = 10.sp),
                         color = sub,
-                        maxLines = 1
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
                     )
                 }
             }
@@ -454,21 +480,29 @@ private fun WidgetAddTile(
         shape = RoundedCornerShape(16.dp),
         color = MaterialTheme.colorScheme.surfaceContainerHigh
     ) {
-        Column(modifier = Modifier.padding(12.dp)) {
+        Column(
+            modifier = Modifier
+                .fillMaxHeight()
+                .padding(12.dp)
+        ) {
             Text(
                 text = title,
                 style = MaterialTheme.typography.titleMedium,
                 color = MaterialTheme.colorScheme.onSurface,
-                maxLines = 1
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
             )
+            Spacer(modifier = Modifier.height(2.dp))
             Text(
                 text = desc,
-                style = MaterialTheme.typography.bodyMedium.copy(fontSize = 11.sp),
+                style = MaterialTheme.typography.bodyMedium.copy(fontSize = 11.sp, lineHeight = 15.sp),
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 2,
-                modifier = Modifier.height(32.dp)
+                maxLines = 3,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.heightIn(min = 30.dp)
             )
-            Spacer(modifier = Modifier.height(8.dp))
+            Spacer(modifier = Modifier.weight(1f))
+            Spacer(modifier = Modifier.height(10.dp))
             Button(
                 onClick = onClick,
                 shape = CircleShape,
@@ -481,7 +515,12 @@ private fun WidgetAddTile(
                     .fillMaxWidth()
                     .testTag(tag)
             ) {
-                Text(stringResource(R.string.action_add_widget), maxLines = 1)
+                Text(
+                    text = stringResource(R.string.action_add_widget),
+                    maxLines = 1,
+                    softWrap = false,
+                    overflow = TextOverflow.Ellipsis
+                )
             }
         }
     }
@@ -503,7 +542,7 @@ private fun SelectableChip(
         color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceContainerHigh
     ) {
         Box(
-            modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+            modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
             contentAlignment = Alignment.Center
         ) {
             Text(
@@ -512,7 +551,9 @@ private fun SelectableChip(
                     fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium
                 ),
                 color = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1
+                maxLines = 1,
+                softWrap = false,
+                overflow = TextOverflow.Ellipsis
             )
         }
     }
